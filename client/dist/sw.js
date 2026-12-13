@@ -1,7 +1,7 @@
 const SW_VERSION = 'v1.0.0';
 const CACHE_NAME = `git-roast-${SW_VERSION}`;
 
-const ASTRO_ASSETS = ["/_astro/client.BuOr9PT5.js","/_astro/hoisted.Di2DL0FN.js","/_astro/index.C8pce-KX.js","/_astro/index.CVf8TyFT.js","/_astro/index.DSIOP2fG.css","/_astro/index.V48aRqTI.css","/_astro/RoastForm.CGcmsqFQ.js"];
+const ASTRO_ASSETS = ["/_astro/client.BuOr9PT5.js","/_astro/hoisted.Di2DL0FN.js","/_astro/index.2L6tTZ27.css","/_astro/index.C8pce-KX.js","/_astro/index.CchZojGM.css","/_astro/index.CVf8TyFT.js","/_astro/RoastForm.vF_T_hBg.js"];
 
 const CORE_ASSETS = [
   '/',
