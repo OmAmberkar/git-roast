@@ -5,14 +5,13 @@ import './_index.css';
 ---
 
 <Layout title="GIT_ROAST // PROTOCOL_V1.0">
-	<canvas id="matrix-canvas"></canvas>
 	<main>
 		<div class="system-status">
 			<span class="status-box">SYSTEM: ACTIVE</span>
 			<span class="status-box">SECURITY: BYPASSED</span>
 			<span class="status-box teal">LOAD: CRITICAL</span>
 		</div>
-		
+
 		<RoastForm client:load />
 
 		<div class="footer-container">
@@ -26,191 +25,99 @@ import './_index.css';
 	import { gsap } from 'gsap';
 
 	window.addEventListener('load', () => {
-		// Matrix Rain Effect
-		const canvas = document.getElementById('matrix-canvas');
-		const ctx = canvas.getContext('2d');
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-		canvas.width = window.innerWidth;
-		canvas.height = window.innerHeight;
-
-		const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレゲゼデベペオォコソトノホモヨョロゴゾドドボポヴッン';
-		const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-		const nums = '0123456789';
-		const alphabet = katakana + latin + nums;
-
-		const fontSize = 16;
-		const columns = canvas.width / fontSize;
-
-		const drops = [];
-		for (let x = 0; x < columns; x++) {
-			drops[x] = 1;
-		}
-
-		const draw = () => {
-			ctx.fillStyle = 'rgba(10, 4, 20, 0.05)';
-			ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-			ctx.fillStyle = '#0f0'; // Fallback green, you can tweak this
-			ctx.fillStyle = '#00ffff'; // Neon cyan 
-			ctx.font = fontSize + 'px monospace';
-
-			for (let i = 0; i < drops.length; i++) {
-				const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-				
-				// Add an occasional red matrix character for danger effect
-				ctx.fillStyle = Math.random() > 0.95 ? '#ff4d6d' : '#00ffff';
-				
-				ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-
-				if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-					drops[i] = 0;
-				}
-				drops[i]++;
-			}
-		};
-
-		setInterval(draw, 33);
-
-		window.addEventListener('resize', () => {
-			canvas.width = window.innerWidth;
-			canvas.height = window.innerHeight;
-		});
-
-		// GSAP Initial Animations
 		gsap.from('.valo-header', {
-			y: 100,
+			y: 50,
 			opacity: 0,
-			duration: 1.2,
+			duration: 0.9,
 			ease: "power4.out",
-			delay: 0.2
+			delay: 0.15
 		});
 
 		gsap.from('.status-box', {
-			y: -20,
+			y: -14,
 			opacity: 0,
-			stagger: 0.1,
-			duration: 0.6,
+			stagger: 0.08,
+			duration: 0.5,
 			ease: "back.out(1.7)",
-			delay: 0.8
+			delay: 0.4
 		});
 
 		gsap.from('.sub-header', {
 			opacity: 0,
-			duration: 1,
-			delay: 1
+			duration: 0.7,
+			delay: 0.55
 		});
 	});
 </script>
 
 <style>
-	#matrix-canvas {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100vw;
-		height: 100vh;
-		z-index: 0;
-		opacity: 0.15;
-		pointer-events: none;
-	}
-
 	main {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		min-height: 100vh;
+		min-height: 100dvh;
 		width: 100%;
-		max-width: 1200px;
+		max-width: 1040px;
 		margin: 0 auto;
-		padding: 2rem;
+		padding: max(4rem, calc(env(safe-area-inset-top) + 3.5rem)) max(1rem, env(safe-area-inset-right))
+			max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 		position: relative;
 		z-index: 10;
 	}
 
 	.system-status {
 		display: flex;
-		gap: 1rem;
-		margin-bottom: 2rem;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: clamp(0.4rem, 1.5vw, 0.9rem);
+		margin-bottom: clamp(1rem, 2.5vw, 1.75rem);
 		font-family: 'Courier New', Courier, monospace;
-		font-size: 0.65rem;
-		letter-spacing: 2px;
+		font-size: clamp(0.58rem, 1.4vw, 0.68rem);
+		letter-spacing: clamp(1px, 0.4vw, 2px);
+		max-width: 100%;
 	}
 
 	.status-box {
-		padding: 4px 12px;
-		border: 1px solid var(--primary);
-		color: var(--primary);
-		background: rgba(255, 70, 85, 0.05);
+		padding: 5px 12px;
+		border: 1px solid var(--glass-highlight);
+		color: var(--glass-text);
+		background: var(--glass-tint);
+		backdrop-filter: var(--glass-blur);
+		-webkit-backdrop-filter: var(--glass-blur);
+		box-shadow: var(--glass-shadow);
 		text-transform: uppercase;
+		white-space: nowrap;
 	}
 
 	.status-box.teal {
-		border-color: var(--cyan);
-		color: var(--cyan);
-		background: rgba(0, 243, 255, 0.05);
-	}
-
-	.header-container {
-		text-align: center;
-		margin-bottom: 3rem;
-	}
-
-	.valo-header {
-		font-family: 'Valorant', sans-serif;
-		font-size: clamp(3rem, 12vw, 9rem);
-		line-height: 0.9;
-		margin: 0;
-		color: var(--primary);
-		text-shadow: 0 0 20px rgba(255, 70, 85, 0.3);
-		position: relative;
-		letter-spacing: -2px;
-	}
-
-	.sub-header {
-		font-family: 'Courier New', Courier, monospace;
-		letter-spacing: 15px;
-		font-size: 0.8rem;
-		margin-top: 1rem;
-		opacity: 0.6;
-		color: var(--cyan);
-		text-transform: uppercase;
+		color: var(--glass-accent);
 	}
 
 	.footer-container {
-		margin-top: 3rem;
+		margin-top: clamp(1.25rem, 3vw, 2.5rem);
 		width: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		opacity: 0.5;
+		text-align: center;
 	}
 
 	.scan-line {
 		width: 100px;
 		height: 1px;
-		background: var(--primary);
-		margin-bottom: 1rem;
-		box-shadow: 0 0 10px var(--primary);
+		background: var(--glass-highlight);
+		margin-bottom: 0.75rem;
 	}
 
 	.footer-msg {
 		font-family: 'Courier New', Courier, monospace;
-		font-size: 0.6rem;
-		letter-spacing: 4px;
-	}
-
-	@media (max-width: 768px) {
-		.valo-header {
-			font-size: 3.5rem;
-			letter-spacing: 0;
-		}
-		.sub-header {
-			letter-spacing: 5px;
-			font-size: 0.6rem;
-		}
-		main {
-			padding: 1rem;
-		}
+		font-size: clamp(0.55rem, 1.5vw, 0.65rem);
+		letter-spacing: clamp(1px, 0.6vw, 3.5px);
+		margin: 0;
+		word-break: break-word;
+		color: var(--glass-text-muted);
 	}
 </style>

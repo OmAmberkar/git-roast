@@ -1,10 +1,18 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import './styles/RoastForm.css';
 import './styles/shared.css';
 import InputView from './InputView';
 import ResultView from './ResultView';
 import LoadingOverlay from './LoadingOverlay';
+import HudBar, { StatusLine } from './HudBar';
+import {
+  createDefaultProgress,
+  loadProgress,
+  saveProgress,
+  resolveInitialMuted,
+  recordRoastProgress,
+} from '../utils/gamification';
 
 const RoastForm = () => {
   // State
@@ -13,54 +21,124 @@ const RoastForm = () => {
   const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [roastData, setRoastData] = useState(null);
+  const [roastSummary, setRoastSummary] = useState(null);
   const [error, setError] = useState(null);
   const [view, setView] = useState('input');
+
+  // Gamification & audio preference state (persisted in a single localStorage key; never includes apiKey)
+  const [progress, setProgress] = useState(createDefaultProgress);
+  const [muted, setMuted] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  const mutedRef = useRef(muted);
+  const loadingRef = useRef(loading);
+  const entryPlayedRef = useRef(false);
+  const bgAudioRef = useRef(null);
+  const thinkingAudioRef = useRef(null);
+
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
+
+  // Hydrate persisted progress, mute preference, and PWA install prompt on mount
+  useEffect(() => {
+    const loaded = loadProgress();
+    setProgress(loaded);
+    const initialMuted = resolveInitialMuted(loaded);
+    setMuted(initialMuted);
+    mutedRef.current = initialMuted;
+
+    if (typeof window !== 'undefined') {
+      if (window.__deferredInstallPrompt) {
+        setInstallPrompt(window.__deferredInstallPrompt);
+      }
+      const onPromptReady = () => {
+        if (window.__deferredInstallPrompt) {
+          setInstallPrompt(window.__deferredInstallPrompt);
+        }
+      };
+      const onInstalled = () => {
+        window.__deferredInstallPrompt = null;
+        setInstallPrompt(null);
+      };
+      window.addEventListener('pwa-install-available', onPromptReady);
+      window.addEventListener('appinstalled', onInstalled);
+      return () => {
+        window.removeEventListener('pwa-install-available', onPromptReady);
+        window.removeEventListener('appinstalled', onInstalled);
+      };
+    }
+  }, []);
 
   // Wake up backend on mount
   useEffect(() => {
     const wakeupBackend = async () => {
       try {
         const apiUrl = import.meta.env.PROD ? '' : 'http://127.0.0.1:8001';
-        console.log("DEBUG: WAKING_UP_CORE...");
-        await fetch(`${apiUrl}/`);
-      } catch (e) {
-        console.log("BACKEND_WAKEUP_FAILED:", e);
+        await fetch(`${apiUrl}/api/health`);
+      } catch {
+        // Silent wakeup failure; actual roast handles offline/server errors
       }
     };
     wakeupBackend();
   }, []);
 
-  // Audio refs
-  const bgAudioRef = useRef(null);
-  const thinkingAudioRef = useRef(null);
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      if (bgAudioRef.current) bgAudioRef.current.pause();
+      if (thinkingAudioRef.current) thinkingAudioRef.current.pause();
+    };
+  }, []);
 
-  // Audio functions
-  const initAudio = () => {
+  const ensureAudioRefs = () => {
     if (!bgAudioRef.current) {
       bgAudioRef.current = new Audio('/audio/background sound.mp3');
-      bgAudioRef.current.volume = 0.5;
+      bgAudioRef.current.volume = 0.25;
       bgAudioRef.current.loop = true;
-      bgAudioRef.current.play().catch(e => console.log("Audio waiting..."));
     }
-
     if (!thinkingAudioRef.current) {
       thinkingAudioRef.current = new Audio('/audio/cyber-10071.mp3');
-      thinkingAudioRef.current.volume = 0.4;
+      thinkingAudioRef.current.volume = 0.35;
       thinkingAudioRef.current.loop = true;
     }
   };
 
+  // Audio functions
+  const initAudio = () => {
+    ensureAudioRefs();
+    if (mutedRef.current) return;
+
+    if (!entryPlayedRef.current) {
+      entryPlayedRef.current = true;
+      const entrySound = new Audio('/audio/on entry.mpeg');
+      entrySound.volume = 0.35;
+      entrySound.play().catch(() => {});
+    }
+
+    if (bgAudioRef.current.paused && !loadingRef.current) {
+      bgAudioRef.current.play().catch(() => {});
+    }
+  };
+
   const playSound = (soundFile, volume = 0.5) => {
+    if (mutedRef.current) return;
     const audio = new Audio(soundFile);
     audio.volume = volume;
-    audio.play().catch(() => { });
+    audio.play().catch(() => {});
   };
 
   const switchToThinkingMode = () => {
     if (bgAudioRef.current) bgAudioRef.current.pause();
+    if (mutedRef.current) return;
     if (thinkingAudioRef.current) {
       thinkingAudioRef.current.currentTime = 0;
-      thinkingAudioRef.current.play().catch(() => { });
+      thinkingAudioRef.current.play().catch(() => {});
     }
   };
 
@@ -69,10 +147,70 @@ const RoastForm = () => {
       thinkingAudioRef.current.pause();
       thinkingAudioRef.current.currentTime = 0;
     }
-    if (bgAudioRef.current) {
-      bgAudioRef.current.play().catch(() => { });
+    if (!mutedRef.current && bgAudioRef.current) {
+      bgAudioRef.current.play().catch(() => {});
     }
   };
+
+  const handleToggleMute = () => {
+    ensureAudioRefs();
+    setMuted((prevMuted) => {
+      const nextMuted = !prevMuted;
+      mutedRef.current = nextMuted;
+
+      if (nextMuted) {
+        if (bgAudioRef.current) bgAudioRef.current.pause();
+        if (thinkingAudioRef.current) thinkingAudioRef.current.pause();
+      } else {
+        if (loadingRef.current) {
+          thinkingAudioRef.current?.play().catch(() => {});
+        } else {
+          bgAudioRef.current?.play().catch(() => {});
+        }
+      }
+
+      setProgress((prevProgress) => {
+        const updated = { ...prevProgress, muted: nextMuted };
+        saveProgress(updated);
+        return updated;
+      });
+
+      return nextMuted;
+    });
+  };
+
+  const handleInstallApp = async () => {
+    const promptEvent = installPrompt || (typeof window !== 'undefined' ? window.__deferredInstallPrompt : null);
+    if (!promptEvent) return;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice?.outcome === 'accepted') {
+        window.__deferredInstallPrompt = null;
+        setInstallPrompt(null);
+      }
+    } catch {
+      // Ignore user cancel or browser prompt error
+    }
+  };
+
+  const dismissToast = useCallback((toastId) => {
+    setToasts((prev) => prev.filter((t) => t.toastId !== toastId));
+  }, []);
+
+  const pushAchievementToasts = useCallback((achievements) => {
+    if (!achievements || achievements.length === 0) return;
+    const created = achievements.map((ach, idx) => ({
+      ...ach,
+      toastId: `${ach.id}-${Date.now()}-${idx}`,
+    }));
+    setToasts((prev) => [...prev, ...created]);
+    created.forEach((item) => {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.toastId !== item.toastId));
+      }, 4800);
+    });
+  }, []);
 
   // Main API call
   const handleRoast = async (e) => {
@@ -85,15 +223,17 @@ const RoastForm = () => {
 
     setError(null);
     setRoastData(null);
+    setRoastSummary(null);
 
     window.dispatchEvent(
       new CustomEvent('toggle-glitch', { detail: { active: true } })
     );
 
     try {
-      // const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://127.0.0.1:8001';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('SCANNER_OFFLINE: Internet connection required to scan repositories.');
+      }
 
-      // for production
       const apiUrl = import.meta.env.PROD ? '' : 'http://127.0.0.1:8001';
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey.trim()) headers['X-Gemini-Key'] = apiKey.trim();
@@ -127,16 +267,27 @@ const RoastForm = () => {
       const data = await response.json();
 
       if (!data || !data.roast) {
-        throw new Error("Received empty roast from server.");
+        throw new Error('Received empty roast from server.');
       }
+
+      const { nextProgress, summary } = recordRoastProgress(progress, {
+        repoUrl,
+        roastData: data,
+      });
+      setProgress(nextProgress);
+      setRoastSummary(summary);
+      pushAchievementToasts(summary.newlyUnlocked);
 
       setRoastData(data);
       setView('result');
       switchToNormalMode();
       playSound('/audio/aggressive-tech-cyber-logo-452884.mp3', 0.6);
-
     } catch (err) {
-      setError(err.message);
+      const msg =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'SCANNER_OFFLINE: Internet connection required to scan repositories.'
+          : err.message;
+      setError(msg);
       switchToNormalMode();
       playSound('/audio/button click 2.mp3');
     } finally {
@@ -148,49 +299,69 @@ const RoastForm = () => {
   };
 
   return (
-    <div className={`roast-container ${loading ? 'loading' : ''} ${view === 'result' ? 'full-screen-result' : ''}`}>
+    <MotionConfig reducedMotion="user">
+      {/* Top-right corner icon controls, Profile panel, and plain toast notifications */}
+      <HudBar
+        progress={progress}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        canInstall={Boolean(installPrompt)}
+        onInstallApp={handleInstallApp}
+        onSelectRepo={(url) => {
+          setRepoUrl(url);
+          setView('input');
+        }}
+        toasts={toasts}
+        onDismissToast={dismissToast}
+      />
+
       {loading && <LoadingOverlay />}
 
-      {/* Conditionally show the big header only on input screen */}
-      {view === 'input' && !loading && (
-        <div className="header-container animate-header">
-          <h1 className="valo-header" data-text="GIT_ROAST">GIT_ROAST</h1>
-          <p className="sub-header">TERMINATE_CLEAN_CODE.exe</p>
-        </div>
-      )}
+      <div className={`roast-container ${loading ? 'loading' : ''} ${view === 'result' ? 'full-screen-result' : ''}`}>
 
-      <AnimatePresence mode="wait">
-        {!loading && (
-          <motion.div
-            key={view}
-            className={`main-content ${view}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.25 }}
-          >
-            {view === 'input' ? (
-              <InputView
-                repoUrl={repoUrl}
-                setRepoUrl={setRepoUrl}
-                apiKey={apiKey}
-                setApiKey={setApiKey}
-                handleRoast={handleRoast}
-                loading={loading}
-                error={error}
-                initAudio={initAudio}
-              />
-            ) : (
-              <ResultView
-                roastData={roastData}
-                setView={setView}
-                repoUrl={repoUrl}
-              />
-            )}
-          </motion.div>
+        {/* Big Header and quiet status line on Input Screen */}
+        {view === 'input' && !loading && (
+          <div className="header-container animate-header">
+            <h1 className="valo-header" data-text="GIT_ROAST">GIT_ROAST</h1>
+            <p className="sub-header">TERMINATE_CLEAN_CODE.exe</p>
+            <StatusLine progress={progress} />
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+
+        <AnimatePresence mode="wait">
+          {!loading && (
+            <motion.div
+              key={view}
+              className={`main-content ${view}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+            >
+              {view === 'input' ? (
+                <InputView
+                  repoUrl={repoUrl}
+                  setRepoUrl={setRepoUrl}
+                  apiKey={apiKey}
+                  setApiKey={setApiKey}
+                  handleRoast={handleRoast}
+                  loading={loading}
+                  error={error}
+                  initAudio={initAudio}
+                />
+              ) : (
+                <ResultView
+                  roastData={roastData}
+                  roastSummary={roastSummary}
+                  setView={setView}
+                  repoUrl={repoUrl}
+                />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 };
 
