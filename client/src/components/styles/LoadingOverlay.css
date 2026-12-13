@@ -120,12 +120,13 @@
     100% { transform: translateX(0); clip-path: inset(70% 0 10% 0); }
 }
 
+/* Reduced motion: no shake or glitch flicker, but keep the spinner turning
+   so the page still shows that work is in progress. */
 @media (prefers-reduced-motion: reduce) {
     .loading-overlay,
     .glitch-screen,
     .glitch-screen::before,
-    .glitch-screen::after,
-    .loader-ring {
+    .glitch-screen::after {
         animation: none !important;
     }
 }
