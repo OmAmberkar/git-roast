@@ -1,160 +1,131 @@
+/* Loading: full-screen glitch with a small vibration, and only the loader.
+   Uses the glass tokens from layouts.css. */
+
 .loading-overlay {
     position: fixed;
     inset: 0;
-    background: var(--glass-tint-strong);
-    display: flex;
-    justify-content: center;
-    align-items: center;
     z-index: 9999;
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-        max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-}
-
-.loading-content {
-    width: 100%;
-    max-width: 520px;
-    display: flex;
-    flex-direction: column;
-    gap: clamp(1rem, 3vh, 1.75rem);
-    margin: auto;
-}
-
-.terminal-simulation {
-    background: var(--glass-tint);
-    border: 1px solid var(--glass-highlight);
-    border-radius: var(--glass-radius-lg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--glass-shadow);
-    padding: clamp(0.95rem, 3vw, 1.5rem);
-    font-family: 'Courier New', monospace;
-    position: relative;
-}
-
-.loading-overlay .terminal-header {
-    color: var(--glass-text);
-    font-family: 'Valorant', sans-serif;
-    font-size: clamp(0.75rem, 2.4vw, 0.9rem);
-    letter-spacing: clamp(1px, 0.5vw, 3px);
-    margin-bottom: 1rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid var(--glass-highlight);
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-}
-
-.loading-overlay .terminal-header .dot {
-    width: 8px;
-    height: 8px;
-    background: var(--glass-accent);
-    border-radius: 50%;
-    animation: blink 0.8s infinite;
-    flex-shrink: 0;
-}
-
-.terminal-body {
-    height: clamp(110px, 24dvh, 160px);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.log-line {
-    font-size: clamp(0.7rem, 2vw, 0.78rem);
-    color: var(--glass-text);
-    line-height: 1.4;
-    white-space: normal;
-    word-break: break-word;
-}
-
-.log-line .timestamp {
-    color: var(--glass-text-muted);
-    margin-right: 0.5rem;
-}
-
-.progress-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-    padding: 0.9rem 1rem;
-    background: var(--glass-tint);
-    border: 1px solid var(--glass-highlight);
-    border-radius: var(--glass-radius-md);
+    justify-content: center;
+    background: var(--glass-tint-strong);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--glass-shadow);
-}
-
-.progress-labels {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-family: 'Courier New', monospace;
-    font-size: clamp(0.68rem, 2vw, 0.76rem);
-    color: var(--glass-text);
-    letter-spacing: clamp(1px, 0.4vw, 2px);
-}
-
-.progress-bar-container {
-    width: 100%;
-    height: 6px;
-    background: var(--glass-track);
-    border-radius: 999px;
-    position: relative;
     overflow: hidden;
+    animation: screen-vibrate 0.5s steps(2, end) infinite;
 }
 
-.progress-bg-shimmer {
+/* Glitch slices across the whole screen */
+.glitch-screen {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg,
-        transparent 0%,
-        var(--glass-highlight) 50%,
-        transparent 100%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite linear;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            transparent 0,
+            transparent 3px,
+            rgba(255, 255, 255, 0.04) 3px,
+            rgba(255, 255, 255, 0.04) 4px
+        );
+    mix-blend-mode: overlay;
+    animation: glitch-flicker 1.4s steps(1, end) infinite;
 }
 
-@keyframes shimmer {
-    0% { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
-}
-
-.progress-fill {
+.glitch-screen::before,
+.glitch-screen::after {
+    content: '';
     position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    width: 0%;
-    background: var(--glass-accent);
-    border-radius: 999px;
-    z-index: 2;
+    inset: 0;
+    background: linear-gradient(90deg, var(--glass-accent-soft), transparent 60%);
+    opacity: 0.6;
 }
 
-.loading-glitch {
+.glitch-screen::before {
+    animation: glitch-slice-a 1.1s steps(4, end) infinite;
+}
+
+.glitch-screen::after {
+    background: linear-gradient(270deg, var(--glass-accent-warm-soft), transparent 60%);
+    animation: glitch-slice-b 0.9s steps(3, end) infinite;
+}
+
+/* Loader */
+.loader-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.loader-ring {
+    width: clamp(56px, 12vw, 72px);
+    height: clamp(56px, 12vw, 72px);
+    border-radius: 50%;
+    border: 3px solid var(--glass-track);
+    border-top-color: var(--glass-accent);
+    animation: spin 0.9s linear infinite;
+    box-shadow: 0 0 18px var(--glass-accent-soft);
+}
+
+.loader-label {
+    margin: 0;
     font-family: 'Courier New', monospace;
-    font-size: clamp(0.62rem, 1.8vw, 0.72rem);
-    text-align: center;
-    color: var(--glass-text-muted);
-    letter-spacing: clamp(1px, 0.4vw, 2px);
-    word-break: break-word;
+    font-size: clamp(0.7rem, 2vw, 0.8rem);
+    letter-spacing: 4px;
+    color: var(--glass-text);
 }
 
-@keyframes blink {
-    0%, 100% { opacity: 0.3; }
-    50% { opacity: 1; }
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Keyframes */
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes screen-vibrate {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(-1.5px, 1px); }
+    50%  { transform: translate(1.5px, -1px); }
+    75%  { transform: translate(-1px, -1.5px); }
+    100% { transform: translate(0, 0); }
+}
+
+@keyframes glitch-flicker {
+    0%, 92%, 100% { opacity: 1; }
+    93% { opacity: 0.4; }
+    95% { opacity: 0.9; }
+}
+
+@keyframes glitch-slice-a {
+    0%   { transform: translateX(0); clip-path: inset(10% 0 80% 0); }
+    25%  { transform: translateX(-6px); clip-path: inset(55% 0 25% 0); }
+    50%  { transform: translateX(4px); clip-path: inset(30% 0 60% 0); }
+    75%  { transform: translateX(-3px); clip-path: inset(75% 0 5% 0); }
+    100% { transform: translateX(0); clip-path: inset(10% 0 80% 0); }
+}
+
+@keyframes glitch-slice-b {
+    0%   { transform: translateX(0); clip-path: inset(70% 0 10% 0); }
+    33%  { transform: translateX(5px); clip-path: inset(20% 0 65% 0); }
+    66%  { transform: translateX(-4px); clip-path: inset(45% 0 35% 0); }
+    100% { transform: translateX(0); clip-path: inset(70% 0 10% 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .loading-overlay .terminal-header .dot,
-    .progress-bg-shimmer {
+    .loading-overlay,
+    .glitch-screen,
+    .glitch-screen::before,
+    .glitch-screen::after,
+    .loader-ring {
         animation: none !important;
-        opacity: 0.9;
     }
 }
