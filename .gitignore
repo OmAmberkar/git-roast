@@ -16,3 +16,8 @@ backend_debug.log
 
 # OS junk
 .DS_Store
+
+# Python backend
+server/.venv/
+__pycache__/
+backend_debug.log

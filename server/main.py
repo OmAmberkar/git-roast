@@ -17,6 +17,7 @@ import mimetypes
 
 from snapshot import fetch_snapshot, SnapshotError
 from checks import build_report
+from webscan import scan_site, parse_target, SiteError
 
 # Fix Windows mimetype registry issues for React/Vite assets
 mimetypes.add_type("application/javascript", ".js")
@@ -167,6 +168,12 @@ def user_gemini_key(request: Request) -> str | None:
 
 class RoastRequest(BaseModel):
     repo_url: str
+
+
+class SiteScanRequest(BaseModel):
+    url: str
+    # The caller must confirm they own the site or have permission to test it.
+    authorized: bool = False
 
 def parse_github_url(url: str):
     """
@@ -346,6 +353,43 @@ def roast_repo(request: RoastRequest, http_request: Request):
     # Do not cache results that depend on a failed AI attempt.
     if "ai_error" not in report:
         cache_set(cache_key, report)
+    set_progress(request_id, 100, "Done")
+    return report
+
+
+@app.post("/api/scan-site")
+def scan_deployed_site(request: SiteScanRequest, http_request: Request):
+    """Passive security check of a deployed site. Plain def so it runs in a worker thread."""
+    raw_id = http_request.headers.get("X-Request-Id", "")
+    request_id = raw_id if REQUEST_ID_PATTERN.match(raw_id) else None
+
+    if not request.authorized:
+        raise HTTPException(status_code=400, detail="AUTHORIZATION_REQUIRED")
+    if not check_rate_limit(client_ip(http_request)):
+        raise HTTPException(status_code=429, detail="RATE_LIMITED")
+
+    set_progress(request_id, 2, "Starting")
+    # Cache by the normalised host so repeat scans of one site are cheap.
+    try:
+        target = parse_target(request.url)
+    except SiteError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail)
+    cache_key = f"site|{target['scheme']}://{target['host']}:{target['port']}{target['path']}".lower()
+    cached = cache_get(cache_key)
+    if cached is not None:
+        set_progress(request_id, 100, "Loaded from cache")
+        return cached
+
+    try:
+        report = scan_site(request.url, on_progress=lambda pct, stage: set_progress(request_id, pct, stage))
+    except SiteError as e:
+        log.info("Site scan refused or failed for %s: %s", target["host"], e.detail)
+        raise HTTPException(status_code=e.status, detail=e.detail)
+    except Exception:
+        log.exception("Unexpected error scanning %s", target["host"])
+        raise HTTPException(status_code=500, detail="INTERNAL_ERROR")
+
+    cache_set(cache_key, report)
     set_progress(request_id, 100, "Done")
     return report
 

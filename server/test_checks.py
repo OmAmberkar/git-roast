@@ -129,5 +129,43 @@ class ScoringAndText(unittest.TestCase):
         self.assertNotIn("supersecretvalue", redact("supersecretvalue"))
 
 
+class PhpRules(unittest.TestCase):
+    def ids(self, code):
+        from checks import content_findings
+        return {f["id"] for f in content_findings({"page.php": code})}
+
+    def test_dangerous_php_is_found(self):
+        code = (
+            "<?php\n"
+            "$q = \"SELECT name FROM users WHERE id = '$id'\";\n"
+            "echo 'Hi ' . $_GET['name'];\n"
+            "include($_GET['page']);\n"
+            "system('ping ' . $host);\n"
+            "$o = unserialize($_COOKIE['o']);\n"
+            "eval($code);\n"
+        )
+        self.assertEqual(
+            self.ids(code),
+            {"php_sqli", "php_xss", "php_include", "php_command_exec", "php_unserialize", "php_eval"},
+        )
+
+    def test_safe_php_is_left_alone(self):
+        code = (
+            "<?php\n"
+            "$stmt = $db->prepare('SELECT * FROM users WHERE id = ?');\n"
+            "$res = $db->query(\"SELECT * FROM t\") or die($db->error);\n"
+            "echo htmlspecialchars($name);\n"
+        )
+        self.assertEqual(self.ids(code), set())
+
+    def test_php_findings_map_to_attacks_and_categories(self):
+        from checks import content_findings
+        from attacks import analyze
+        findings = content_findings({"page.php": "<?php\ninclude($_GET['p']);\n"})
+        result = analyze(findings, "repo")
+        self.assertEqual(result["attacks"][0]["id"], "file_inclusion")
+        self.assertEqual({c["key"]: c["count"] for c in result["categories"]}["code"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
