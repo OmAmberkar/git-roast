@@ -62,13 +62,14 @@
    One tuned setting per theme for WCAG AA contrast on translucent surfaces. */
 :root,
 :root[data-theme="dark"] {
-    --glass-tint: rgba(24, 32, 46, 0.56);
-    --glass-tint-hover: rgba(34, 45, 64, 0.70);
-    --glass-tint-strong: rgba(20, 27, 40, 0.74);
-    --glass-highlight: rgba(226, 236, 250, 0.18);
-    --glass-top-edge: rgba(241, 246, 255, 0.30);
-    --glass-shadow-colour: rgba(10, 14, 24, 0.42);
-    --glass-shadow: 0 12px 36px var(--glass-shadow-colour), inset 0 1px 0 var(--glass-top-edge);
+    --glass-tint: rgba(18, 24, 36, 0.62);
+    --glass-tint-hover: rgba(28, 37, 54, 0.74);
+    --glass-tint-strong: rgba(14, 19, 30, 0.80);
+    --glass-highlight: rgba(226, 236, 250, 0.12);
+    --glass-top-edge: rgba(241, 246, 255, 0.22);
+    --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 38%, transparent 70%);
+    --glass-shadow-colour: rgba(4, 8, 16, 0.55);
+    --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-top-edge);
     --glass-blur: blur(16px) saturate(170%);
     --glass-text: #f1f5f9;
     --glass-text-muted: #b6c3d4;
@@ -83,8 +84,8 @@
     --glass-blob-1: rgba(45, 212, 191, 0.38);
     --glass-blob-2: rgba(99, 102, 241, 0.34);
     --glass-blob-3: rgba(245, 158, 11, 0.22);
-    --glass-radius-lg: 18px;
-    --glass-radius-md: 12px;
+    --glass-radius-lg: 20px;
+    --glass-radius-md: 14px;
     --glass-radius-sm: 10px;
 }
 
@@ -92,10 +93,11 @@
     --glass-tint: rgba(246, 249, 253, 0.64);
     --glass-tint-hover: rgba(255, 255, 255, 0.78);
     --glass-tint-strong: rgba(240, 245, 252, 0.76);
-    --glass-highlight: rgba(148, 163, 184, 0.42);
-    --glass-top-edge: rgba(255, 255, 255, 0.88);
-    --glass-shadow-colour: rgba(30, 41, 59, 0.14);
-    --glass-shadow: 0 12px 36px var(--glass-shadow-colour), inset 0 1px 0 var(--glass-top-edge);
+    --glass-highlight: rgba(148, 163, 184, 0.36);
+    --glass-top-edge: rgba(255, 255, 255, 0.92);
+    --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 40%, transparent 70%);
+    --glass-shadow-colour: rgba(30, 41, 59, 0.16);
+    --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(30, 41, 59, 0.06), inset 0 1px 0 var(--glass-top-edge);
     --glass-blur: blur(16px) saturate(170%);
     --glass-text: #0f172a;
     --glass-text-muted: #475569;
@@ -309,4 +311,15 @@ body {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* Card sheen: a soft light gradient across each glass card, like a widget panel */
+.roast-container,
+.hud-bar,
+.terminal-box,
+.hud-drawer,
+.standards-box,
+.finding,
+.achievement-toast {
+    background-image: var(--glass-sheen);
 }
