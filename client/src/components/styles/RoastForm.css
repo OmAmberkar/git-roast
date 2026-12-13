@@ -4,10 +4,11 @@
     max-width: 800px;
     padding: 3rem;
     margin: 0 auto;
-    background: rgba(15, 25, 35, 0.85); /* --secondary with alpha */
-    border: 1px solid rgba(255, 70, 85, 0.2);
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(10px);
+    background: rgba(10, 15, 20, 0.45); /* High transparency for glass */
+    border: 1px solid rgba(255, 255, 255, 0.08); /* Frosted edge */
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(0, 243, 255, 0.05); /* Deep shadow, soft inner glow */
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px);
     overflow: hidden;
 }
 
