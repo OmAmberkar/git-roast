@@ -129,4 +129,9 @@
     .glitch-screen::after {
         animation: none !important;
     }
+    /* Beats the global reduced-motion rule in layouts.css, which would
+       otherwise run this spinner once at 0.01ms. */
+    .loading-overlay .loader-ring {
+        animation: spin 0.9s linear infinite !important;
+    }
 }
