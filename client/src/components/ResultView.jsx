@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './styles/shared.css';
 import './styles/ResultView.css';
 import gsap from 'gsap';
+import { getRankForScore } from '../utils/gamification';
 
 const AI_NOTES = {
     AI_KEY_REJECTED: 'Your API key was rejected by Google. Showing checks only.',
@@ -9,86 +10,104 @@ const AI_NOTES = {
     AI_BAD_RESPONSE: 'The AI answer was unreadable. Showing checks only.',
 };
 
-const ResultView = ({ roastData, setView, repoUrl }) => {
+const ResultView = ({
+    roastData,
+    roastSummary,
+    setView,
+    repoUrl,
+}) => {
     const panelsRef = useRef(null);
     const fillRef = useRef(null);
     const scoreRef = useRef(null);
-    const faultRef = useRef(null);
     const [faults, setFaults] = useState(0);
+
+    const rank = roastSummary?.rank || getRankForScore(roastData?.score);
+    const xpGained = roastSummary?.xpGained || 0;
 
     useEffect(() => {
         if (!roastData) return;
+
+        const targetScore = parseInt(roastData.score, 10) || 0;
+        const targetFaults = parseInt(roastData.fault_count, 10) || 0;
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (prefersReducedMotion) {
+            if (fillRef.current) fillRef.current.style.width = `${targetScore}%`;
+            if (scoreRef.current) scoreRef.current.textContent = String(targetScore);
+            setFaults(targetFaults);
+            return;
+        }
 
         const ctx = gsap.context(() => {
             // Panel entrance
             gsap.from('.info-panel', {
                 xPercent: -100,
-                duration: 1,
-                ease: "power4.out"
+                duration: 0.9,
+                ease: 'power4.out',
             });
             gsap.from('.data-panel', {
                 xPercent: 100,
-                duration: 1,
-                ease: "power4.out"
+                duration: 0.9,
+                ease: 'power4.out',
             });
 
             // Content stagger
             gsap.from('.animate-content', {
                 opacity: 0,
                 y: 20,
-                stagger: 0.1,
-                duration: 0.8,
-                delay: 0.5,
-                ease: "power2.out"
+                stagger: 0.08,
+                duration: 0.7,
+                delay: 0.35,
+                ease: 'power2.out',
             });
 
             // Stats animation
             if (fillRef.current) {
-                gsap.fromTo(fillRef.current,
-                    { width: "0%" },
-                    { width: `${roastData.score}%`, duration: 2, ease: "power4.out", delay: 1 }
+                gsap.fromTo(
+                    fillRef.current,
+                    { width: '0%' },
+                    { width: `${targetScore}%`, duration: 1.6, ease: 'power4.out', delay: 0.7 }
                 );
             }
 
             if (scoreRef.current) {
-                const targetScore = parseInt(roastData.score) || 0;
                 const obj = { value: 0 };
                 gsap.to(obj, {
                     value: targetScore,
-                    duration: 2,
-                    ease: "power4.out",
-                    delay: 1,
+                    duration: 1.6,
+                    ease: 'power4.out',
+                    delay: 0.7,
                     onUpdate: () => {
-                        if (scoreRef.current) scoreRef.current.innerHTML = Math.floor(obj.value);
-                    }
+                        if (scoreRef.current) scoreRef.current.textContent = String(Math.floor(obj.value));
+                    },
                 });
             }
 
             // Fault count blocks animation
-            const targetFaults = parseInt(roastData.fault_count) || 0;
             const faultObj = { value: 0 };
             gsap.to(faultObj, {
                 value: targetFaults,
-                duration: 1.5,
-                delay: 1.2,
-                ease: "power2.out",
+                duration: 1.3,
+                delay: 0.9,
+                ease: 'power2.out',
                 onUpdate: () => {
                     setFaults(Math.floor(faultObj.value));
-                }
+                },
             });
 
-            // Animate blocks in the mini-grid
+            // Mini-grid stagger
             gsap.from('.mini-box', {
                 scale: 0,
                 opacity: 0,
                 stagger: {
-                    each: 0.05,
-                    from: "random"
+                    each: 0.04,
+                    from: 'random',
                 },
-                duration: 0.5,
-                delay: 1.5
+                duration: 0.45,
+                delay: 1.1,
             });
-
         }, panelsRef);
 
         return () => ctx.revert();
@@ -96,15 +115,17 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
 
     if (!roastData) return null;
 
-    const repoName = repoUrl?.split('/').pop() || 'UNKNOWN_REPO';
-    const owner = repoUrl?.split('/').slice(-2, -1)[0] || 'ANONYMOUS';
+    const cleanUrl = (repoUrl || '').replace(/\/+$/, '');
+    const parts = cleanUrl.split('/');
+    const repoName = (parts.pop() || 'UNKNOWN_REPO').replace(/\.git$/i, '');
+    const owner = parts.pop() || 'ANONYMOUS';
 
-    // Dynamic Status base on score
+    // Dynamic Status based on score
     const getStatus = (score) => {
-        if (score > 80) return { text: "CRITICAL", class: "danger" };
-        if (score > 50) return { text: "UNSTABLE", class: "warn" };
-        if (score > 20) return { text: "VULNERABLE", class: "info" };
-        return { text: "STABLE", class: "success" };
+        if (score > 80) return { text: 'CRITICAL', class: 'danger' };
+        if (score > 50) return { text: 'UNSTABLE', class: 'warn' };
+        if (score > 20) return { text: 'VULNERABLE', class: 'info' };
+        return { text: 'STABLE', class: 'success' };
     };
 
     const status = getStatus(roastData.score);
@@ -130,6 +151,12 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                             <span className={`value status-badge ${status.class}`}>{status.text}</span>
                         </div>
                         <div className="meta-item">
+                            <span className="label">RANK:</span>
+                            <span className="value rank-plain-label">
+                                {rank.title} ({rank.badge})
+                            </span>
+                        </div>
+                        <div className="meta-item">
                             <span className="label">FAULTS_DETECTED:</span>
                             <span className="value highlight">{faults}</span>
                         </div>
@@ -139,13 +166,13 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                         <code>{repoUrl}</code>
                     </div>
 
-                    <div className="status-mini-grid">
+                    <div className="status-mini-grid" aria-hidden="true">
                         {[...Array(12)].map((_, i) => (
                             <div key={i} className={`mini-box ${i < faults ? 'active' : ''}`}></div>
                         ))}
                     </div>
 
-                    <button className="reboot-btn" onClick={() => setView('input')}>
+                    <button type="button" className="reboot-btn" onClick={() => setView('input')}>
                         [ REBOOT_SYSTEM ]
                     </button>
                 </div>
@@ -158,6 +185,27 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                         <div className="roast-quote">
                             "{roastData.roast}"
                         </div>
+                        {roastSummary && (
+                            <div className="result-meta-strip">
+                                <span>Rank: {rank.title} ({rank.badge})</span>
+                                <span aria-hidden="true"> · </span>
+                                <span>+{xpGained} XP</span>
+                                {roastSummary.leveledUp && (
+                                    <>
+                                        <span aria-hidden="true"> · </span>
+                                        <span>Level {roastSummary.newLevel} reached</span>
+                                    </>
+                                )}
+                                {roastSummary.newlyUnlocked?.length > 0 && (
+                                    <>
+                                        <span aria-hidden="true"> · </span>
+                                        <span>
+                                            Unlocked: {roastSummary.newlyUnlocked.map((b) => b.name).join(', ')}
+                                        </span>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     <div className="results-grid">
@@ -209,7 +257,7 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                             <h3><span className="icon">▣</span> FINDINGS ({roastData.findings.length})</h3>
                             <ul className="findings-list">
                                 {roastData.findings.map((f, i) => (
-                                    <li key={i} className={`finding ${f.severity}`}>
+                                    <li key={f.id ? `${f.id}-${i}` : i} className={`finding ${f.severity}`}>
                                         <span className="finding-sev">{f.severity.toUpperCase()}</span>
                                         <div className="finding-body">
                                             <strong>{f.title}</strong>
@@ -221,6 +269,12 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                             </ul>
                         </div>
                     )}
+
+                    <div className="mobile-reboot-wrap">
+                        <button type="button" className="reboot-btn" onClick={() => setView('input')}>
+                            [ REBOOT_SYSTEM ]
+                        </button>
+                    </div>
 
                     <div className="footer-scanner animate-content">
                         <div className="scan-text">SCANNING_COMPLETE // SYSTEM_TIME: {new Date().toLocaleTimeString()}</div>

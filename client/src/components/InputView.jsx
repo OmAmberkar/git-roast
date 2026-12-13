@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import './styles/InputView.css';
-import './styles/shared.css'
+import './styles/shared.css';
 
 const InputView = ({
     repoUrl,
@@ -25,24 +25,27 @@ const InputView = ({
 
                 <form onSubmit={handleRoast} className="terminal-form">
                     <div className="input-row">
-                        <span className="prompt">root@git-roast:~$</span>
-                        <input
-                            id="repo-url"
-                            name="repo-url"
-                            type="text"
-                            value={repoUrl}
-                            onChange={(e) => setRepoUrl(e.target.value)}
-                            onFocus={initAudio}
-                            onClick={initAudio}
-                            placeholder="inject_repo_url_here..."
-                            disabled={loading}
-                            autoFocus
-                        />
-                        {!repoUrl && <span className="blink-cursor">_</span>}
+                        <label htmlFor="repo-url" className="prompt">root@git-roast:~$</label>
+                        <div className="input-field-wrap">
+                            <input
+                                id="repo-url"
+                                name="repo-url"
+                                type="url"
+                                inputMode="url"
+                                value={repoUrl}
+                                onChange={(e) => setRepoUrl(e.target.value)}
+                                onFocus={initAudio}
+                                onClick={initAudio}
+                                placeholder="https://github.com/owner/repo"
+                                disabled={loading}
+                                autoFocus
+                            />
+                            {!repoUrl && <span className="blink-cursor" aria-hidden="true">_</span>}
+                        </div>
                     </div>
 
                     <div className="input-row">
-                        <span className="prompt">api_key:~$</span>
+                        <label htmlFor="api-key" className="prompt">api_key:~$</label>
                         <input
                             id="api-key"
                             name="api-key"
@@ -61,16 +64,17 @@ const InputView = ({
 
                     <motion.button
                         type="submit"
+                        className="execute-btn"
                         disabled={loading || !repoUrl}
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
                     >
                         {loading ? 'CALCULATING_DESTRUCTION...' : 'EXECUTE_ROAST.sh'}
                     </motion.button>
                 </form>
 
                 {error && (
-                    <div className="error-box">
+                    <div className="error-box" role="alert">
                         <p>» ERROR: {error}</p>
                         <p>SYSTEM_STABILITY: CRITICAL</p>
                     </div>

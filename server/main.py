@@ -21,6 +21,7 @@ from checks import build_report
 # Fix Windows mimetype registry issues for React/Vite assets
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 # Load environment variables from .env file
 load_dotenv()
@@ -315,11 +316,41 @@ if (client_dist / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(client_dist / "assets")), name="assets")
 if (client_dist / "_astro").exists():
     app.mount("/_astro", StaticFiles(directory=str(client_dist / "_astro")), name="_astro")
+if (client_dist / "icons").exists():
+    app.mount("/icons", StaticFiles(directory=str(client_dist / "icons")), name="icons")
 
-# 2. Serve specific static files like favicon, audio, etc. from root
+# 2. Serve specific static/PWA files from root so they are never caught by SPA fallback
 @app.get("/favicon.svg")
 async def favicon():
-    return FileResponse(client_dist / "favicon.svg")
+    path = client_dist / "favicon.svg"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
+    return FileResponse(path, media_type="image/svg+xml")
+
+@app.get("/manifest.webmanifest")
+async def webmanifest():
+    path = client_dist / "manifest.webmanifest"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
+    return FileResponse(path, media_type="application/manifest+json")
+
+@app.get("/sw.js")
+async def service_worker():
+    path = client_dist / "sw.js"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
+    return FileResponse(
+        path,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+@app.get("/offline.html")
+async def offline_page():
+    path = client_dist / "offline.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
+    return FileResponse(path, media_type="text/html")
 
 # 3. Catch-All Route for SPA (Single Page Application)
 # This ensures that if you refresh the page, it serves index.html instead of 404
@@ -329,6 +360,9 @@ async def serve_root():
 
 @app.get("/{full_path:path}")
 async def serve_spa(full_path: str):
+    if full_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
+
     # Check if file exists in dist (e.g., audio files), staying inside client_dist
     file_path = (client_dist / full_path).resolve()
     if file_path.is_relative_to(client_dist.resolve()) and file_path.is_file():
