@@ -1,4 +1,14 @@
 {
     "name": "git-roast",
-    "private": true
+    "private": true,
+    "devDependencies": {
+        "concurrently": "^10.1.0"
+    },
+    "scripts": {
+        "postinstall": "node scripts/setup.mjs",
+        "setup": "node scripts/setup.mjs",
+        "dev:api": "node scripts/run-api.mjs",
+        "dev:web": "npm --prefix client run dev -- --port 4321",
+        "dev": "concurrently -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\""
+    }
 }

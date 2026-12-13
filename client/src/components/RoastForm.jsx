@@ -3,7 +3,7 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import './styles/RoastForm.css';
 import './styles/shared.css';
 import InputView from './InputView';
-import ResultView from './ResultView';
+import ReportView from './ReportView';
 import LoadingOverlay from './LoadingOverlay';
 import HudBar, { StatusLine } from './HudBar';
 import {
@@ -26,6 +26,10 @@ const RoastForm = () => {
   const [roastSummary, setRoastSummary] = useState(null);
   const [error, setError] = useState(null);
   const [view, setView] = useState('input');
+  // 'repo' roasts a GitHub repository; 'site' runs a passive check of a deployed site.
+  const [mode, setMode] = useState('repo');
+  // The user must confirm they own the site, or have permission to test it.
+  const [authorized, setAuthorized] = useState(false);
 
   // Gamification & audio preference state (persisted in a single localStorage key; never includes apiKey)
   const [progress, setProgress] = useState(createDefaultProgress);
@@ -218,6 +222,7 @@ const RoastForm = () => {
   const handleRoast = async (e) => {
     e.preventDefault();
     if (!repoUrl) return;
+    if (mode === 'site' && !authorized) return;
 
     playSound('/audio/button click 1.mp3');
     setLoading(true);
@@ -255,10 +260,12 @@ const RoastForm = () => {
       const headers = { 'Content-Type': 'application/json', 'X-Request-Id': requestId };
       if (apiKey.trim()) headers['X-Gemini-Key'] = apiKey.trim();
 
-      const response = await fetch(`${apiUrl}/api/roast`, {
+      const response = await fetch(`${apiUrl}/api/${mode === 'site' ? 'scan-site' : 'roast'}`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ repo_url: repoUrl }),
+        body: JSON.stringify(
+          mode === 'site' ? { url: repoUrl, authorized: true } : { repo_url: repoUrl }
+        ),
       });
 
       if (!response.ok) {
@@ -270,6 +277,15 @@ const RoastForm = () => {
           INVALID_API_KEY_FORMAT: "That API key doesn't look valid.",
           RATE_LIMITED: 'Too many roasts in one minute. Give it a moment.',
           GEMINI_NOT_CONFIGURED: 'No AI key is set. Add your own key below for an AI roast.',
+          INVALID_SITE_URL: "That doesn't look like a website address.",
+          TARGET_NOT_PUBLIC: 'Only public websites can be scanned. Local and private addresses are blocked.',
+          PORT_NOT_ALLOWED: 'Only ports 80, 443, 8080 and 8443 can be scanned.',
+          HOST_NOT_FOUND: "That domain doesn't resolve. Check the spelling.",
+          AUTHORIZATION_REQUIRED: 'Confirm you own the site, or have permission to test it.',
+          CONNECTION_FAILED: "Couldn't connect to that site. Is it online?",
+          REQUEST_FAILED: 'The site closed the connection or answered with something unreadable.',
+          TLS_HANDSHAKE_FAILED: "The secure connection couldn't be set up. The TLS configuration is broken.",
+          TOO_MANY_REDIRECTS: 'That site redirects in a loop.',
         };
 
         const statusMessages = {
@@ -326,6 +342,7 @@ const RoastForm = () => {
         canInstall={Boolean(installPrompt)}
         onInstallApp={handleInstallApp}
         onSelectRepo={(url) => {
+          setMode(/github\.com\//i.test(url) ? 'repo' : 'site');
           setRepoUrl(url);
           setView('input');
         }}
@@ -333,7 +350,7 @@ const RoastForm = () => {
         onDismissToast={dismissToast}
       />
 
-      {loading && <LoadingOverlay percent={scan.percent} stage={scan.stage} />}
+      {loading && <LoadingOverlay percent={scan.percent} stage={scan.stage} mode={mode} />}
 
       <div className={`roast-container ${loading ? 'loading' : ''} ${view === 'result' ? 'full-screen-result' : ''}`}>
 
@@ -362,13 +379,20 @@ const RoastForm = () => {
                   setRepoUrl={setRepoUrl}
                   apiKey={apiKey}
                   setApiKey={setApiKey}
+                  mode={mode}
+                  setMode={(next) => {
+                    setMode(next);
+                    setError(null);
+                  }}
+                  authorized={authorized}
+                  setAuthorized={setAuthorized}
                   handleRoast={handleRoast}
                   loading={loading}
                   error={error}
                   initAudio={initAudio}
                 />
               ) : (
-                <ResultView
+                <ReportView
                   roastData={roastData}
                   roastSummary={roastSummary}
                   setView={setView}

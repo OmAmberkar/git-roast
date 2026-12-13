@@ -7,6 +7,7 @@ import os
 import re
 import logging
 import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 log = logging.getLogger("git-roast.snapshot")
 
@@ -69,7 +70,12 @@ def _pick_sample_paths(blobs: list[dict], readme_path: str | None) -> tuple[list
         ):
             continue
         base = name.rsplit("/", 1)[-1]
-        priority = 0 if base.startswith(".env") or base in ("package.json", "requirements.txt", "pyproject.toml", "dockerfile") else 1
+        if base.startswith(".env") or base in ("package.json", "requirements.txt", "pyproject.toml", "dockerfile"):
+            priority = 0          # secrets and manifests first
+        elif name.endswith(CODE_EXTENSIONS):
+            priority = 1          # then source code
+        else:
+            priority = 2          # docs, JSON, CSS and the rest only if there is room
         candidates.append((priority, _shallow_depth(path), path))
     candidates.sort()
     total = len(candidates)
@@ -117,15 +123,28 @@ def fetch_snapshot(owner: str, repo: str, on_progress=None) -> dict:
         None,
     )
 
-    files: dict[str, str] = {}
     sample, candidate_total = _pick_sample_paths(blobs, readme_path)
-    for i, path in enumerate(sample, start=1):
-        # Sample files take the band from 25% to 55%.
-        report(25 + round(30 * i / max(len(sample), 1)), f"Reading {path.split('/')[-1]}")
-        raw = requests.get(f"{RAW}/{owner}/{repo}/{branch}/{path}", timeout=10,
-                           headers={"User-Agent": "Git-Roast-App/1.0"})
-        if raw.status_code == 200:
-            files[path] = raw.text[:MAX_FILE_BYTES]
+
+    def download(path: str):
+        # One failed or slow file is skipped, it does not fail the whole roast.
+        try:
+            raw = requests.get(f"{RAW}/{owner}/{repo}/{branch}/{path}", timeout=10,
+                               headers={"User-Agent": "Git-Roast-App/1.0"})
+        except requests.RequestException:
+            return path, None
+        return path, (raw.text[:MAX_FILE_BYTES] if raw.status_code == 200 else None)
+
+    # Sample files take the band from 25% to 55%. Downloads run 8 at a time.
+    fetched: dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(download, p) for p in sample]
+        for done, future in enumerate(as_completed(futures), start=1):
+            path, text = future.result()
+            report(25 + round(30 * done / max(len(sample), 1)), f"Reading {path.split('/')[-1]}")
+            if text is not None:
+                fetched[path] = text
+    # Keep the original priority order so findings stay deterministic.
+    files: dict[str, str] = {p: fetched[p] for p in sample if p in fetched}
     report(55, "Snapshot ready")
 
     return {

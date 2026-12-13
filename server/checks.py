@@ -7,7 +7,7 @@ the security report can be trusted. Secret values are never shown in full.
 import re
 from pathlib import PurePosixPath
 
-SEVERITY_POINTS = {"high": 15, "medium": 8, "low": 3}
+from attacks import analyze, SEVERITY_POINTS
 
 # Quip used in the roast for each finding id. Falls back to the title.
 QUIPS = {
@@ -34,6 +34,12 @@ QUIPS = {
     "innerhtml": "Raw innerHTML assignment. XSS called and it wants its bug back.",
     "react_dangerous_html": "dangerouslySetInnerHTML. The name is the only honest thing about it.",
     "sql_format": "SQL built with string formatting. Bobby Tables says hi.",
+    "php_command_exec": "Shell commands built from variables in PHP. The server now takes orders from strangers.",
+    "php_eval": "eval in PHP. The language's most famous way to hand over your server.",
+    "php_sqli": "SQL glued together from request data. One apostrophe and the database is theirs.",
+    "php_xss": "Request data echoed straight into the page. Every link is a script injection waiting to be shared.",
+    "php_include": "include on user input. You let the visitor choose which file your server runs.",
+    "php_unserialize": "unserialize on request data. Object injection with a bow on top.",
 }
 
 
@@ -181,6 +187,32 @@ CODE_RULES = [
      "Use textContent, or sanitize the HTML first."),
     ("react_dangerous_html", "dangerouslySetInnerHTML", re.compile(r"dangerouslySetInnerHTML"), "low", (".jsx", ".tsx"),
      "Sanitize the HTML or render it as text."),
+    # PHP: patterns where request data or a variable reaches a dangerous function.
+    ("php_command_exec", "Shell command built from a variable",
+     re.compile(r"\b(system|exec|shell_exec|passthru|popen|proc_open)\s*\([^;]*\$"), "high", (".php",),
+     "Never pass user input to a shell. Use escapeshellarg, or avoid the shell entirely."),
+    ("php_eval", "eval in PHP", re.compile(r"\beval\s*\("), "medium", (".php",),
+     "Remove eval. Parse the data explicitly instead."),
+    ("php_sqli", "SQL built from variables or request data", re.compile(
+        # 1) a variable inside a double-quoted SQL string, 2) SQL string concatenated with a variable,
+        # 3) SQL on the same line as request data. Prepared statements ("... = ?") match none of these.
+        r"""(?i)"[^"]*\b(select\s[^"]*\sfrom|insert\s+into|update\s+\w+\s+set|delete\s+from)\b[^"]*\$\w+"""
+        r"""|\b(select|insert|update|delete)\b[^;]*["']\s*\.\s*\$\w+"""
+        r"""|\b(select|insert|update|delete)\b[^;]*\$_(get|post|request|cookie)"""
+    ), "high", (".php",),
+     "Use prepared statements (PDO or mysqli with bound parameters)."),
+    ("php_xss", "Request data echoed into the page", re.compile(
+        r"\b(echo|print)\b[^;]*\$_(GET|POST|REQUEST|COOKIE)"
+    ), "medium", (".php",),
+     "Escape output with htmlspecialchars before printing it."),
+    ("php_include", "File include from request data", re.compile(
+        r"\b(include|require)(_once)?\b[^;]*\$_(GET|POST|REQUEST|COOKIE)"
+    ), "high", (".php",),
+     "Never include a path built from user input. Use a fixed allowlist."),
+    ("php_unserialize", "unserialize on request data", re.compile(
+        r"\bunserialize\s*\([^;]*\$_(GET|POST|REQUEST|COOKIE)"
+    ), "high", (".php",),
+     "Do not unserialize untrusted data. Use json_decode."),
     ("sql_format", "SQL built with string formatting", re.compile(
         r"""(?i)f["'](select|insert|update|delete)\b|["'](select|insert|update|delete)\b[^"']*["']\s*(\+|%|\.format\()"""
     ), "high", (".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".rb", ".java", ".cs", ".go"),
@@ -266,13 +298,19 @@ def build_report(snapshot: dict) -> dict:
     else:
         roast = "Clean repo. Suspiciously clean. I'll be watching you."
 
+    analysis = analyze(findings, "repo")
+
     return {
+        "kind": "repo",
         "roast": roast,
         "score": score,
         "fault_count": len(findings),
         "suggestions": [f["suggestion"] for f in findings[:3]],
         "standards": [f["title"] for f in findings[:3]],
         "findings": findings,
+        "attacks": analysis["attacks"],
+        "categories": analysis["categories"],
+        "severity": analysis["severity"],
         "source": "checks",
         "truncated": snapshot.get("truncated", False),
         "files_scanned": len(snapshot["files"]),

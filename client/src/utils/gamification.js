@@ -132,7 +132,15 @@ export function getLevelInfo(rawXp) {
 export function normalizeRepoSlug(repoUrl) {
   if (!repoUrl || typeof repoUrl !== 'string') return 'unknown/repo';
   const match = repoUrl.trim().match(/github\.com\/([^/\s]+)\/([^/\s?#]+)/i);
-  if (!match) return repoUrl.trim().toLowerCase();
+  if (!match) {
+    // A deployed site: key it by hostname so https://x.com and https://x.com/a count once.
+    try {
+      const withScheme = /^[a-z]+:\/\//i.test(repoUrl.trim()) ? repoUrl.trim() : `https://${repoUrl.trim()}`;
+      return `site:${new URL(withScheme).hostname.toLowerCase()}`;
+    } catch {
+      return repoUrl.trim().toLowerCase();
+    }
+  }
   const owner = match[1].toLowerCase();
   const repo = match[2].replace(/\.git$/i, '').toLowerCase();
   return `${owner}/${repo}`;
@@ -264,7 +272,11 @@ export function recordRoastProgress(prevProgress, { repoUrl, roastData, now = ne
   };
 
   if (nextTotalRoasts >= 1) unlock('first_blood');
-  if (findings.some((f) => f.id === 'secret' || f.id === 'committed_env' || f.id === 'committed_keys')) {
+  if (
+    findings.some((f) =>
+      ['secret', 'committed_env', 'committed_keys', 'exposed_env', 'exposed_git'].includes(f.id)
+    )
+  ) {
     unlock('secret_hunter');
   }
   if (score === 0) unlock('clean_sheet');
