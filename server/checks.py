@@ -261,6 +261,8 @@ def build_report(snapshot: dict) -> dict:
     top = findings[:2]
     if top:
         roast = " ".join(QUIPS.get(f["id"], f"{f['title']}. The code is not as sharp as you think.") for f in top)
+    elif snapshot.get("files_candidates", 0) > len(snapshot["files"]):
+        roast = "No findings in the files I could read. Not all of them, so don't call it clean yet."
     else:
         roast = "Clean repo. Suspiciously clean. I'll be watching you."
 
@@ -273,4 +275,6 @@ def build_report(snapshot: dict) -> dict:
         "findings": findings,
         "source": "checks",
         "truncated": snapshot.get("truncated", False),
+        "files_scanned": len(snapshot["files"]),
+        "files_total": snapshot.get("files_candidates", len(snapshot["files"])),
     }

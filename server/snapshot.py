@@ -12,7 +12,7 @@ log = logging.getLogger("git-roast.snapshot")
 
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
-MAX_SAMPLE_FILES = 15
+MAX_SAMPLE_FILES = 60  # text files scanned per roast (raw downloads, not API calls)
 MAX_FILE_BYTES = 150_000
 
 TEXT_EXTENSIONS = (
@@ -57,8 +57,9 @@ def _shallow_depth(path: str) -> int:
     return path.count("/")
 
 
-def _pick_sample_paths(blobs: list[dict], readme_path: str | None) -> list[str]:
-    """Pick text files to scan: env and config first, then shallow code files."""
+def _pick_sample_paths(blobs: list[dict], readme_path: str | None) -> tuple[list[str], int]:
+    """Pick text files to scan: env and config first, then shallow code files.
+    Returns (paths to scan, total candidate files before the cap)."""
     candidates = []
     for b in blobs:
         path = b["path"]
@@ -71,10 +72,11 @@ def _pick_sample_paths(blobs: list[dict], readme_path: str | None) -> list[str]:
         priority = 0 if base.startswith(".env") or base in ("package.json", "requirements.txt", "pyproject.toml", "dockerfile") else 1
         candidates.append((priority, _shallow_depth(path), path))
     candidates.sort()
+    total = len(candidates)
     paths = [p for _, _, p in candidates][:MAX_SAMPLE_FILES]
     if readme_path and readme_path not in paths:
         paths.insert(0, readme_path)
-    return paths
+    return paths, total
 
 
 def fetch_snapshot(owner: str, repo: str, on_progress=None) -> dict:
@@ -116,7 +118,7 @@ def fetch_snapshot(owner: str, repo: str, on_progress=None) -> dict:
     )
 
     files: dict[str, str] = {}
-    sample = _pick_sample_paths(blobs, readme_path)
+    sample, candidate_total = _pick_sample_paths(blobs, readme_path)
     for i, path in enumerate(sample, start=1):
         # Sample files take the band from 25% to 55%.
         report(25 + round(30 * i / max(len(sample), 1)), f"Reading {path.split('/')[-1]}")
@@ -137,4 +139,5 @@ def fetch_snapshot(owner: str, repo: str, on_progress=None) -> dict:
         "truncated": bool(tree_json.get("truncated")),
         "readme_path": readme_path,
         "files": files,
+        "files_candidates": candidate_total,
     }
