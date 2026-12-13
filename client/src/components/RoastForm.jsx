@@ -20,6 +20,8 @@ const RoastForm = () => {
   // Kept in memory only: never stored, never logged, cleared on reload.
   const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(false);
+  // Live progress reported by the server while a roast is running
+  const [scan, setScan] = useState({ percent: 0, stage: 'Starting' });
   const [roastData, setRoastData] = useState(null);
   const [roastSummary, setRoastSummary] = useState(null);
   const [error, setError] = useState(null);
@@ -219,7 +221,23 @@ const RoastForm = () => {
 
     playSound('/audio/button click 1.mp3');
     setLoading(true);
+    setScan({ percent: 0, stage: 'Starting' });
     switchToThinkingMode();
+
+    // Each roast gets an id; the server stores its progress under that id.
+    const requestId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const apiUrl = import.meta.env.PROD ? '' : 'http://127.0.0.1:8001';
+    const pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch(`${apiUrl}/api/progress/${requestId}`);
+        if (res.ok) setScan(await res.json());
+      } catch {
+        // A missed poll is harmless; the next tick tries again.
+      }
+    }, 400);
 
     setError(null);
     setRoastData(null);
@@ -234,8 +252,7 @@ const RoastForm = () => {
         throw new Error('SCANNER_OFFLINE: Internet connection required to scan repositories.');
       }
 
-      const apiUrl = import.meta.env.PROD ? '' : 'http://127.0.0.1:8001';
-      const headers = { 'Content-Type': 'application/json' };
+      const headers = { 'Content-Type': 'application/json', 'X-Request-Id': requestId };
       if (apiKey.trim()) headers['X-Gemini-Key'] = apiKey.trim();
 
       const response = await fetch(`${apiUrl}/api/roast`, {
@@ -291,6 +308,7 @@ const RoastForm = () => {
       switchToNormalMode();
       playSound('/audio/button click 2.mp3');
     } finally {
+      clearInterval(pollTimer);
       setLoading(false);
       window.dispatchEvent(
         new CustomEvent('toggle-glitch', { detail: { active: false } })
@@ -315,7 +333,7 @@ const RoastForm = () => {
         onDismissToast={dismissToast}
       />
 
-      {loading && <LoadingOverlay />}
+      {loading && <LoadingOverlay percent={scan.percent} stage={scan.stage} />}
 
       <div className={`roast-container ${loading ? 'loading' : ''} ${view === 'result' ? 'full-screen-result' : ''}`}>
 

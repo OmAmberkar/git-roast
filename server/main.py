@@ -48,7 +48,7 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Gemini-Key"],
+    allow_headers=["Content-Type", "X-Gemini-Key", "X-Request-Id"],
 )
 
 @app.middleware("http")
@@ -62,6 +62,35 @@ async def log_requests(request: Request, call_next):
 @app.get("/api/health")
 async def root():
     return {"status": "WAKING_UP", "system": "GIT_ROAST_CORE"}
+
+
+# Live progress for a roast, keyed by the client's X-Request-Id.
+# Entries expire after 10 minutes so the dict cannot grow forever.
+PROGRESS: dict[str, dict] = {}
+PROGRESS_LOCK = threading.Lock()
+PROGRESS_TTL = 600
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
+def set_progress(request_id: str | None, percent: int, stage: str):
+    if not request_id:
+        return
+    now = time.time()
+    with PROGRESS_LOCK:
+        for key in [k for k, v in PROGRESS.items() if now - v["ts"] > PROGRESS_TTL]:
+            del PROGRESS[key]
+        PROGRESS[request_id] = {"percent": max(0, min(100, percent)), "stage": stage, "ts": now}
+
+
+@app.get("/api/progress/{request_id}")
+def get_progress(request_id: str):
+    if not REQUEST_ID_PATTERN.match(request_id):
+        return {"percent": 0, "stage": "Starting"}
+    with PROGRESS_LOCK:
+        entry = PROGRESS.get(request_id)
+    if entry is None:
+        return {"percent": 0, "stage": "Starting"}
+    return {"percent": entry["percent"], "stage": entry["stage"]}
 
 # Optional server-side key. If unset, the app runs checks only, and users can
 # bring their own key in the UI (sent per request in the X-Gemini-Key header).
@@ -253,8 +282,14 @@ def normalize_ai(data) -> dict:
     }
 
 @app.post("/api/roast")
-async def roast_repo(request: RoastRequest, http_request: Request):
+def roast_repo(request: RoastRequest, http_request: Request):
+    # Plain def: FastAPI runs it in a worker thread, so GET /api/progress can answer
+    # while GitHub and Gemini calls are in flight.
+    raw_id = http_request.headers.get("X-Request-Id", "")
+    request_id = raw_id if REQUEST_ID_PATTERN.match(raw_id) else None
+
     log.info("Received request for %s", request.repo_url)
+    set_progress(request_id, 2, "Parsing repo URL")
     owner, repo = parse_github_url(request.repo_url)
     user_key = user_gemini_key(http_request)
     api_key = user_key or SERVER_GEMINI_KEY
@@ -266,10 +301,15 @@ async def roast_repo(request: RoastRequest, http_request: Request):
     cached = cache_get(cache_key)
     if cached is not None:
         log.info("Cache hit for %s", cache_key)
+        set_progress(request_id, 100, "Loaded from cache")
         return cached
 
+    def snapshot_progress(pct: int, stage: str):
+        # Snapshot reports 0-100 internally; it fills the 5%-55% band here.
+        set_progress(request_id, 5 + round(pct * 0.5), stage)
+
     try:
-        snapshot = fetch_snapshot(owner, repo)
+        snapshot = fetch_snapshot(owner, repo, on_progress=snapshot_progress)
     except SnapshotError as e:
         log.info("Snapshot failed for %s/%s: %s", owner, repo, e.detail)
         raise HTTPException(status_code=e.status, detail=e.detail)
@@ -277,6 +317,7 @@ async def roast_repo(request: RoastRequest, http_request: Request):
         log.exception("Unexpected error fetching %s/%s", owner, repo)
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR")
 
+    set_progress(request_id, 60, "Running security checks")
     try:
         report = build_report(snapshot)
     except Exception:
@@ -284,6 +325,7 @@ async def roast_repo(request: RoastRequest, http_request: Request):
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR")
 
     if api_key:
+        set_progress(request_id, 70, "Writing the roast")
         try:
             ai = normalize_ai(call_gemini(api_key, roast_prompt(owner, repo, snapshot, report)))
             report.update({
@@ -304,6 +346,7 @@ async def roast_repo(request: RoastRequest, http_request: Request):
     # Do not cache results that depend on a failed AI attempt.
     if "ai_error" not in report:
         cache_set(cache_key, report)
+    set_progress(request_id, 100, "Done")
     return report
 
 

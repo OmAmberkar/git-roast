@@ -77,7 +77,13 @@ def _pick_sample_paths(blobs: list[dict], readme_path: str | None) -> list[str]:
     return paths
 
 
-def fetch_snapshot(owner: str, repo: str) -> dict:
+def fetch_snapshot(owner: str, repo: str, on_progress=None) -> dict:
+    """Fetch the repo snapshot. on_progress(percent_0_to_100, stage_label) is optional."""
+    def report(pct: int, stage: str):
+        if on_progress:
+            on_progress(pct, stage)
+
+    report(5, "Reading repo metadata")
     meta_res = _get(f"{API}/repos/{owner}/{repo}")
     if meta_res is None:
         raise SnapshotError(502, "GITHUB_UNREACHABLE")
@@ -91,6 +97,7 @@ def fetch_snapshot(owner: str, repo: str) -> dict:
     meta = meta_res.json()
     branch = meta.get("default_branch") or "main"
 
+    report(15, "Mapping the file tree")
     tree_res = _get(f"{API}/repos/{owner}/{repo}/git/trees/{branch}?recursive=1")
     if tree_res is None or tree_res.status_code != 200:
         raise SnapshotError(502, "COULD_NOT_READ_REPO_TREE")
@@ -109,11 +116,15 @@ def fetch_snapshot(owner: str, repo: str) -> dict:
     )
 
     files: dict[str, str] = {}
-    for path in _pick_sample_paths(blobs, readme_path):
+    sample = _pick_sample_paths(blobs, readme_path)
+    for i, path in enumerate(sample, start=1):
+        # Sample files take the band from 25% to 55%.
+        report(25 + round(30 * i / max(len(sample), 1)), f"Reading {path.split('/')[-1]}")
         raw = requests.get(f"{RAW}/{owner}/{repo}/{branch}/{path}", timeout=10,
                            headers={"User-Agent": "Git-Roast-App/1.0"})
         if raw.status_code == 200:
             files[path] = raw.text[:MAX_FILE_BYTES]
+    report(55, "Snapshot ready")
 
     return {
         "meta": {
