@@ -3,6 +3,12 @@ import './styles/shared.css';
 import './styles/ResultView.css';
 import gsap from 'gsap';
 
+const AI_NOTES = {
+    AI_KEY_REJECTED: 'Your API key was rejected by Google. Showing checks only.',
+    AI_UNAVAILABLE: 'The AI model is busy or out of free quota. Showing checks only.',
+    AI_BAD_RESPONSE: 'The AI answer was unreadable. Showing checks only.',
+};
+
 const ResultView = ({ roastData, setView, repoUrl }) => {
     const panelsRef = useRef(null);
     const fillRef = useRef(null);
@@ -186,6 +192,35 @@ const ResultView = ({ roastData, setView, repoUrl }) => {
                             </div>
                         </div>
                     </div>
+
+                    {roastData.ai_error && (
+                        <div className="ai-note animate-content">
+                            » {AI_NOTES[roastData.ai_error] || 'AI roast unavailable. Showing checks only.'}
+                        </div>
+                    )}
+                    {roastData.source === 'checks' && !roastData.ai_error && (
+                        <div className="ai-note animate-content">
+                            » CHECKS ONLY. Add your own Gemini key on the start screen for an AI roast.
+                        </div>
+                    )}
+
+                    {roastData.findings?.length > 0 && (
+                        <div className="findings-section animate-content">
+                            <h3><span className="icon">▣</span> FINDINGS ({roastData.findings.length})</h3>
+                            <ul className="findings-list">
+                                {roastData.findings.map((f, i) => (
+                                    <li key={i} className={`finding ${f.severity}`}>
+                                        <span className="finding-sev">{f.severity.toUpperCase()}</span>
+                                        <div className="finding-body">
+                                            <strong>{f.title}</strong>
+                                            <code>{f.evidence}</code>
+                                            <p>{f.suggestion}</p>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     <div className="footer-scanner animate-content">
                         <div className="scan-text">SCANNING_COMPLETE // SYSTEM_TIME: {new Date().toLocaleTimeString()}</div>

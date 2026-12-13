@@ -5,6 +5,7 @@ import './_index.css';
 ---
 
 <Layout title="GIT_ROAST // PROTOCOL_V1.0">
+	<canvas id="matrix-canvas"></canvas>
 	<main>
 		<div class="system-status">
 			<span class="status-box">SYSTEM: ACTIVE</span>
@@ -25,6 +26,56 @@ import './_index.css';
 	import { gsap } from 'gsap';
 
 	window.addEventListener('load', () => {
+		// Matrix Rain Effect
+		const canvas = document.getElementById('matrix-canvas');
+		const ctx = canvas.getContext('2d');
+
+		canvas.width = window.innerWidth;
+		canvas.height = window.innerHeight;
+
+		const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレゲゼデベペオォコソトノホモヨョロゴゾドドボポヴッン';
+		const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+		const nums = '0123456789';
+		const alphabet = katakana + latin + nums;
+
+		const fontSize = 16;
+		const columns = canvas.width / fontSize;
+
+		const drops = [];
+		for (let x = 0; x < columns; x++) {
+			drops[x] = 1;
+		}
+
+		const draw = () => {
+			ctx.fillStyle = 'rgba(10, 4, 20, 0.05)';
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+			ctx.fillStyle = '#0f0'; // Fallback green, you can tweak this
+			ctx.fillStyle = '#00ffff'; // Neon cyan 
+			ctx.font = fontSize + 'px monospace';
+
+			for (let i = 0; i < drops.length; i++) {
+				const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+				
+				// Add an occasional red matrix character for danger effect
+				ctx.fillStyle = Math.random() > 0.95 ? '#ff4d6d' : '#00ffff';
+				
+				ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+				if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+					drops[i] = 0;
+				}
+				drops[i]++;
+			}
+		};
+
+		setInterval(draw, 33);
+
+		window.addEventListener('resize', () => {
+			canvas.width = window.innerWidth;
+			canvas.height = window.innerHeight;
+		});
+
 		// GSAP Initial Animations
 		gsap.from('.valo-header', {
 			y: 100,
@@ -52,6 +103,17 @@ import './_index.css';
 </script>
 
 <style>
+	#matrix-canvas {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100vw;
+		height: 100vh;
+		z-index: 0;
+		opacity: 0.15;
+		pointer-events: none;
+	}
+
 	main {
 		display: flex;
 		flex-direction: column;

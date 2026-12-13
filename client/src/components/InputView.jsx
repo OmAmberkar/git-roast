@@ -6,6 +6,8 @@ import './styles/shared.css'
 const InputView = ({
     repoUrl,
     setRepoUrl,
+    apiKey,
+    setApiKey,
     handleRoast,
     loading,
     error,
@@ -38,6 +40,24 @@ const InputView = ({
                         />
                         {!repoUrl && <span className="blink-cursor">_</span>}
                     </div>
+
+                    <div className="input-row">
+                        <span className="prompt">api_key:~$</span>
+                        <input
+                            id="api-key"
+                            name="api-key"
+                            type="password"
+                            value={apiKey}
+                            onChange={(e) => setApiKey(e.target.value)}
+                            placeholder="optional: your own Gemini key for an AI roast"
+                            autoComplete="off"
+                            spellCheck="false"
+                            disabled={loading}
+                        />
+                    </div>
+                    <p className="key-hint">
+                        Without a key you still get the full checks report. Your key lives in memory only and is cleared when you reload.
+                    </p>
 
                     <motion.button
                         type="submit"

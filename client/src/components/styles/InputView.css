@@ -147,3 +147,8 @@ button:disabled {
         padding: 1.5rem;
     }
 }
+.key-hint {
+    font-size: 0.7rem;
+    color: #7f8c93;
+    margin: 0.4rem 0 0.8rem;
+}

@@ -9,6 +9,8 @@ import LoadingOverlay from './LoadingOverlay';
 const RoastForm = () => {
   // State
   const [repoUrl, setRepoUrl] = useState('');
+  // Kept in memory only: never stored, never logged, cleared on reload.
+  const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [roastData, setRoastData] = useState(null);
   const [error, setError] = useState(null);
@@ -93,9 +95,12 @@ const RoastForm = () => {
 
       // for production
       const apiUrl = import.meta.env.PROD ? '' : 'http://127.0.0.1:8001';
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey.trim()) headers['X-Gemini-Key'] = apiKey.trim();
+
       const response = await fetch(`${apiUrl}/api/roast`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ repo_url: repoUrl }),
       });
 
@@ -103,15 +108,20 @@ const RoastForm = () => {
         const errorData = await response.json().catch(() => ({}));
         const detail = errorData.detail || 'UNKNOWN_DESTRUCTION_ERROR';
 
-        const errorMessages = {
+        const detailMessages = {
+          INVALID_GITHUB_URL: "That's not a GitHub repo URL.",
+          INVALID_API_KEY_FORMAT: "That API key doesn't look valid.",
+          RATE_LIMITED: 'Too many roasts in one minute. Give it a moment.',
+          GEMINI_NOT_CONFIGURED: 'No AI key is set. Add your own key below for an AI roast.',
+        };
+
+        const statusMessages = {
           404: "I can't roast what I can't see. Is this repo private?",
           403: 'GitHub is tired of my insults. Rate limit hit.',
-          422: "This repo is empty or boring. Give me some CODE to destroy.",
-          503: "SETUP REQUIRED: Change the API Key in server/.env",
           502: "GitHub's servers are cringing too hard at your repo.",
         };
 
-        throw new Error(errorMessages[response.status] || detail);
+        throw new Error(detailMessages[detail] || statusMessages[response.status] || detail);
       }
 
       const data = await response.json();
@@ -163,6 +173,8 @@ const RoastForm = () => {
               <InputView
                 repoUrl={repoUrl}
                 setRepoUrl={setRepoUrl}
+                apiKey={apiKey}
+                setApiKey={setApiKey}
                 handleRoast={handleRoast}
                 loading={loading}
                 error={error}
