@@ -7,7 +7,7 @@ Base URL in development: `http://127.0.0.1:8001`. In production the API and the 
 ## Common behaviour
 
 - **Rate limit:** 10 requests per IP per minute (`RATE_LIMIT_PER_MINUTE`), shared by `/api/roast` and
-  `/api/scan-site`. Behind a proxy the IP is taken from `X-Forwarded-For`. Exceeding it returns `429 RATE_LIMITED`.
+  `/api/scan-site`. Exceeding it returns `429 RATE_LIMITED`.
 - **Cache:** a successful result is cached per target for `ROAST_CACHE_TTL` seconds (default 3600), up to 500 entries.
   Results that depended on a failed AI call are not cached.
 - **Errors** are returned as `{"detail": "ERROR_CODE"}` with the matching HTTP status. Codes are listed below.
