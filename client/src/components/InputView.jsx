@@ -22,6 +22,29 @@ const AI_PROVIDERS = [
     { id: 'xai', label: 'xAI (Grok)' },
 ];
 
+// Keep in step with the key_prefixes in server/ai.py. The longest matching prefix wins.
+const KEY_PREFIXES = [
+    ['gemini', 'AIza'],
+    ['openai', 'sk-proj-'],
+    ['openai', 'sk-'],
+    ['anthropic', 'sk-ant-'],
+    ['openrouter', 'sk-or-'],
+    ['groq', 'gsk_'],
+    ['xai', 'xai-'],
+];
+
+const detectProvider = (key) => {
+    let best = null;
+    let bestLen = 0;
+    for (const [id, prefix] of KEY_PREFIXES) {
+        if (key.startsWith(prefix) && prefix.length > bestLen) {
+            best = id;
+            bestLen = prefix.length;
+        }
+    }
+    return best;
+};
+
 const InputView = ({
     repoUrl,
     setRepoUrl,
@@ -38,6 +61,9 @@ const InputView = ({
 }) => {
     const isSite = mode === 'site';
     const blocked = loading || !repoUrl;
+    const trimmedKey = apiKey.trim();
+    const detected = trimmedKey ? detectProvider(trimmedKey) : null;
+    const detectedLabel = AI_PROVIDERS.find((p) => p.id === detected)?.label;
 
     return (
         <div className="input-wrapper">
@@ -113,7 +139,7 @@ const InputView = ({
                                     spellCheck="false"
                                     disabled={loading}
                                 />
-                                {apiKey.trim() && (
+                                {trimmedKey && !detected && (
                                     <select
                                         id="ai-provider"
                                         name="ai-provider"
@@ -129,11 +155,11 @@ const InputView = ({
                                     </select>
                                 )}
                             </div>
-                            <p className="key-hint">
-                                Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, DeepSeek, Mistral and xAI keys.
-                                The provider is read from the key. If it is not recognised, pick it from the list.
-                                Without a key you still get the full checks report. Your key lives in memory only and is cleared when you reload.
-                            </p>
+                            {detected && (
+                                <p className="key-hint detected" aria-live="polite">
+                                    Detected: {detectedLabel}
+                                </p>
+                            )}
                         </>
                     )}
 

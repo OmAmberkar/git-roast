@@ -308,3 +308,11 @@
     accent-color: var(--glass-accent);
     cursor: pointer;
 }
+
+/* Provider detected from the API key */
+.key-hint.detected {
+    color: var(--glass-accent);
+    font-family: 'Courier New', monospace;
+    letter-spacing: 1px;
+    font-weight: 700;
+}

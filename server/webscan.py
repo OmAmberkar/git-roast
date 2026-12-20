@@ -2,9 +2,10 @@
 Passive security check of a deployed website.
 
 What it does: a few ordinary GET requests (the home page, an HTTP variant, a
-CORS probe, and a short list of well-known sensitive paths) and a read of the
-TLS certificate. What it does not do: exploit anything, guess passwords, fuzz
-inputs, crawl, or send more than a dozen requests.
+CORS probe, and a short list of well-known sensitive paths), a read of the
+TLS certificate, and a same-site crawl of up to 15 pages with a check of up
+to 40 more internal links (see pagecheck.py). What it does not do: exploit
+anything, guess passwords, fuzz inputs, log in, or submit forms.
 
 Safety rules baked in:
   - http and https only, on ports 80, 443, 8080 and 8443.
@@ -26,6 +27,7 @@ from urllib.parse import urlsplit
 from concurrent.futures import ThreadPoolExecutor
 
 from attacks import analyze, SEVERITY_POINTS, SEVERITY_ORDER
+from pagecheck import crawl_site, crawl_findings
 
 ALLOWED_PORTS = {80, 443, 8080, 8443}
 MAX_BODY = 300_000
@@ -427,7 +429,7 @@ SITE_QUIPS = {
 }
 
 
-def build_site_report(target: dict, main: dict, findings: list[dict]) -> dict:
+def build_site_report(target: dict, main: dict, findings: list[dict], crawl: dict | None = None) -> dict:
     points = sum(SEVERITY_POINTS[f["severity"]] for f in findings)
     top = findings[:2]
     if top:
@@ -461,6 +463,8 @@ def build_site_report(target: dict, main: dict, findings: list[dict]) -> dict:
             "tls_issuer": tls.get("issuer"),
             "cert_days_left": tls.get("days_left"),
             "response_ms": main["ms"],
+            "pages_checked": crawl["pages_checked"] if crawl else 0,
+            "links_checked": crawl["links_checked"] if crawl else 0,
         },
     }
 
@@ -499,6 +503,17 @@ def scan_site(raw_url: str, on_progress=None) -> dict:
     with ThreadPoolExecutor(max_workers=4) as pool:
         hits = [h for h in pool.map(lambda p: _probe(origin, p), PROBES) if h]
 
+    report(85, "Crawling pages")
+
+    def fetch_page(path: str):
+        try:
+            return _request(origin["scheme"], origin["host"], origin["port"], path)
+        except SiteError:
+            return None
+
+    crawl = crawl_site(origin, fetch_page, main["path"] or "/")
+
     report(90, "Building the report")
-    findings = evaluate(main, http_probe, cors_probe, hits)
-    return build_site_report(target, main, findings)
+    findings = evaluate(main, http_probe, cors_probe, hits) + crawl_findings(crawl)
+    findings.sort(key=lambda f: SEVERITY_ORDER[f["severity"]])
+    return build_site_report(target, main, findings, crawl)
