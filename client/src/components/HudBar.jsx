@@ -9,16 +9,20 @@ const ProfileIcon = () => (
   </svg>
 );
 
-const SunIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-  </svg>
-);
+const THEME_ORDER = [
+  { id: 'gold', label: 'Gold & Silver' },
+  { id: 'neon-pink', label: 'Neon Pink & White' },
+  { id: 'neon-orange', label: 'Neon Orange & Red' },
+  { id: 'cyber-blue', label: 'Cyber Blue' },
+];
 
-const MoonIcon = () => (
+const PaletteIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
   </svg>
 );
 
@@ -85,14 +89,18 @@ const HudBar = ({
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [tab, setTab] = useState('badges'); // 'badges' | 'leaderboard'
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('gold');
 
   useEffect(() => {
-    setTheme(document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'dark');
+    const saved = document.documentElement.getAttribute('data-theme');
+    if (THEME_ORDER.some((t) => t.id === saved)) {
+      setTheme(saved);
+    }
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === 'day' ? 'dark' : 'day';
+  const cycleTheme = () => {
+    const idx = THEME_ORDER.findIndex((t) => t.id === theme);
+    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length].id;
     document.documentElement.setAttribute('data-theme', next);
     try {
       localStorage.setItem('gr_theme', next);
@@ -101,6 +109,8 @@ const HudBar = ({
     }
     setTheme(next);
   };
+
+  const currentThemeObj = THEME_ORDER.find((t) => t.id === theme) || THEME_ORDER[0];
 
   const levelInfo = getLevelInfo(progress?.xp || 0);
   const unlockedIds = new Set(progress?.achievements || []);
@@ -125,11 +135,11 @@ const HudBar = ({
         <button
           type="button"
           className="corner-icon-btn"
-          onClick={toggleTheme}
-          aria-label={theme === 'day' ? 'Switch to dark theme' : 'Switch to day theme'}
-          title={theme === 'day' ? 'Dark theme' : 'Day theme'}
+          onClick={cycleTheme}
+          aria-label={`Theme: ${currentThemeObj.label}. Click to switch`}
+          title={`Theme: ${currentThemeObj.label}`}
         >
-          {theme === 'day' ? <MoonIcon /> : <SunIcon />}
+          <PaletteIcon />
         </button>
 
         <button

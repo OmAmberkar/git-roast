@@ -75,7 +75,7 @@ Copy `.env.example` to `.env` in the project root. Every variable is optional.
 | --- | --- | --- |
 | `GITHUB_TOKEN` | none | Raises GitHub's limit from 60 to 5,000 requests per hour. A token with no scopes is enough. **Set this in production.** |
 | `GEMINI_API_KEY` | none | Server-side key for the AI verdict. Leave unset to run checks only, and let users bring their own key. |
-| `GEMINI_MODELS` | `gemini-flash-latest,gemini-1.5-flash` | Comma-separated models, tried in order. Flash models only, to stay on the free tier. |
+| `GEMINI_MODELS` | `gemini-2.5-flash,gemini-flash-latest` | Comma-separated models, tried in order. Flash models only, to stay on the free tier. |
 | `ALLOWED_ORIGINS` | the local Astro ports | Comma-separated origins allowed to call the API (CORS). |
 | `RATE_LIMIT_PER_MINUTE` | `10` | Requests per IP per minute across roasts and site scans. |
 | `ROAST_CACHE_TTL` | `3600` | Seconds a result is cached, per target. |

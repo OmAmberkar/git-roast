@@ -6,115 +6,205 @@
     font-display: swap;
 }
 
-/* ---------- Base Themes ----------
-   dark (default): red and black.
-   day: blue and white.
-   Used only for page base background and title accent. */
-:root,
-:root[data-theme="dark"] {
-    color-scheme: dark;
-    --primary: #ff3b4e;
-    --primary-rgb: 255, 59, 78;
-    --secondary: #120708;
-    --accent: #ffd6da;
-    --accent-rgb: 255, 214, 218;
-    --cyan: #ff7a85;
-    --cyan-rgb: 255, 122, 133;
-    --warn: #ffb020;
-    --warn-rgb: 255, 176, 32;
-    --magenta: #ff3b4e;
-    --bg-dark: #050505;
-    --bg-rgb: 5, 5, 5;
-    --panel-rgb: 22, 8, 10;
-    --text-main: #f2e9ea;
-    --text-main-rgb: 242, 233, 234;
-    --text-bright: #ffffff;
-    --text-bright-rgb: 255, 255, 255;
-    --text-muted: #c9a7ab;
-    --grid-color: rgba(255, 59, 78, 0.05);
-}
+/* ---------- Themes ----------
+   Four complete themes. Every theme sets the base tokens (--primary, --bg-dark, ...)
+   and the glass tokens (--glass-*) so the whole app, roast report included, follows
+   the same palette. Gold is the default. Old "dark" and "day" values in storage map to gold.
+   The *-rgb tokens let components build translucent colours with rgba(var(--x-rgb), a). */
 
-:root[data-theme="day"] {
-    color-scheme: light;
-    --primary: #1565c0;
-    --primary-rgb: 21, 101, 192;
-    --secondary: #ffffff;
-    --accent: #0d47a1;
-    --accent-rgb: 13, 71, 161;
-    --cyan: #1e88e5;
-    --cyan-rgb: 30, 136, 229;
-    --warn: #b45309;
-    --warn-rgb: 180, 83, 9;
-    --magenta: #1e88e5;
-    --bg-dark: #eef5ff;
-    --bg-rgb: 238, 245, 255;
-    --panel-rgb: 255, 255, 255;
-    --text-main: #0b2545;
-    --text-main-rgb: 11, 37, 69;
-    --text-bright: #0b2545;
-    --text-bright-rgb: 11, 37, 69;
-    --text-muted: #456082;
-    --grid-color: rgba(30, 136, 229, 0.08);
-}
-
-/* ---------- Dedicated Glassmorphism Palette ----------
-   Cool Slate + Teal / Indigo / Warm-Amber family, decoupled from base theme tokens.
-   One tuned setting per theme for WCAG AA contrast on translucent surfaces. */
-:root,
-:root[data-theme="dark"] {
-    --glass-tint: rgba(18, 24, 36, 0);
-    --glass-tint-hover: rgba(28, 37, 54, 0.08);
-    --glass-tint-strong: rgba(14, 19, 30, 0.80);
-    --glass-highlight: rgba(226, 236, 250, 0.12);
-    --glass-top-edge: rgba(241, 246, 255, 0.22);
+/* Shared values for every theme */
+:root {
     --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 38%, transparent 70%);
-    --glass-shadow-colour: rgba(4, 8, 16, 0.55);
     --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-top-edge);
     --glass-blur: blur(2px);
-    --glass-text: #f1f5f9;
-    --glass-text-muted: #b6c3d4;
-    --glass-accent: #5eead4;
-    --glass-accent-soft: rgba(94, 234, 212, 0.16);
-    --glass-accent-warm: #fbbf24;
-    --glass-accent-warm-soft: rgba(251, 191, 36, 0.15);
-    --glass-accent-alert: #fda4af;
-    --glass-accent-alert-soft: rgba(253, 164, 175, 0.16);
-    --glass-track: rgba(226, 236, 250, 0.16);
-    --glass-focus-ring: 0 0 0 3px rgba(94, 234, 212, 0.48);
-    --glass-blob-1: rgba(45, 212, 191, 0.38);
-    --glass-blob-2: rgba(99, 102, 241, 0.34);
-    --glass-blob-3: rgba(245, 158, 11, 0.22);
     --glass-radius-lg: 20px;
     --glass-radius-md: 14px;
     --glass-radius-sm: 10px;
 }
 
-:root[data-theme="day"] {
-    --glass-tint: rgba(246, 249, 253, 0);
-    --glass-tint-hover: rgba(255, 255, 255, 0.10);
-    --glass-tint-strong: rgba(240, 245, 252, 0.76);
-    --glass-highlight: rgba(148, 163, 184, 0.36);
-    --glass-top-edge: rgba(255, 255, 255, 0.92);
-    --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 40%, transparent 70%);
-    --glass-shadow-colour: rgba(30, 41, 59, 0.16);
-    --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(30, 41, 59, 0.06), inset 0 1px 0 var(--glass-top-edge);
-    --glass-blur: blur(2px);
-    --glass-text: #0f172a;
-    --glass-text-muted: #475569;
-    --glass-accent: #0f766e;
-    --glass-accent-soft: rgba(15, 118, 110, 0.12);
-    --glass-accent-warm: #b45309;
-    --glass-accent-warm-soft: rgba(180, 83, 9, 0.12);
-    --glass-accent-alert: #be123c;
-    --glass-accent-alert-soft: rgba(190, 18, 60, 0.11);
-    --glass-track: rgba(15, 23, 42, 0.12);
-    --glass-focus-ring: 0 0 0 3px rgba(15, 118, 110, 0.36);
-    --glass-blob-1: rgba(20, 184, 166, 0.32);
-    --glass-blob-2: rgba(99, 102, 241, 0.28);
-    --glass-blob-3: rgba(245, 158, 11, 0.22);
-    --glass-radius-lg: 18px;
-    --glass-radius-md: 12px;
-    --glass-radius-sm: 10px;
+/* Gold & Silver (default) */
+:root,
+:root[data-theme="gold"] {
+    color-scheme: dark;
+    --primary: #f59e0b;
+    --primary-rgb: 245, 158, 11;
+    --secondary: #120c04;
+    --accent: #fde68a;
+    --accent-rgb: 253, 230, 138;
+    --cyan: #fbbf24;
+    --cyan-rgb: 251, 191, 36;
+    --warn: #ffb020;
+    --warn-rgb: 255, 176, 32;
+    --magenta: #f59e0b;
+    --bg-dark: #050403;
+    --bg-rgb: 5, 4, 3;
+    --panel-rgb: 22, 15, 6;
+    --text-main: #f5efe2;
+    --text-main-rgb: 245, 239, 226;
+    --text-bright: #ffffff;
+    --text-bright-rgb: 255, 255, 255;
+    --text-muted: #c9b78f;
+    --grid-color: rgba(245, 158, 11, 0.05);
+
+    --glass-tint: rgba(20, 14, 4, 0);
+    --glass-tint-hover: rgba(40, 28, 8, 0.08);
+    --glass-tint-strong: rgba(14, 10, 3, 0.8);
+    --glass-highlight: rgba(253, 230, 138, 0.12);
+    --glass-top-edge: rgba(253, 230, 138, 0.22);
+    --glass-shadow-colour: rgba(0, 0, 0, 0.55);
+    --glass-text: #fef7e6;
+    --glass-text-muted: #d6c49a;
+    --glass-accent: #fbbf24;
+    --glass-accent-rgb: 245, 158, 11;
+    --glass-accent-soft: rgba(245, 158, 11, 0.16);
+    --glass-accent-warm: #fde68a;
+    --glass-accent-warm-rgb: 253, 230, 138;
+    --glass-accent-warm-soft: rgba(253, 230, 138, 0.15);
+    --glass-accent-alert: #fda4af;
+    --glass-accent-alert-soft: rgba(253, 164, 175, 0.16);
+    --glass-track: rgba(253, 230, 138, 0.16);
+    --glass-focus-ring: 0 0 0 3px rgba(245, 158, 11, 0.48);
+    --glass-blob-1: rgba(245, 158, 11, 0.36);
+    --glass-blob-2: rgba(251, 191, 36, 0.28);
+    --glass-blob-3: rgba(217, 119, 6, 0.22);
+}
+
+/* Neon Pink & White */
+:root[data-theme="neon-pink"] {
+    color-scheme: dark;
+    --primary: #ec4899;
+    --primary-rgb: 236, 72, 153;
+    --secondary: #12040c;
+    --accent: #fbcfe8;
+    --accent-rgb: 251, 207, 232;
+    --cyan: #f472b6;
+    --cyan-rgb: 244, 114, 182;
+    --warn: #fbbf24;
+    --warn-rgb: 251, 191, 36;
+    --magenta: #ec4899;
+    --bg-dark: #080307;
+    --bg-rgb: 8, 3, 7;
+    --panel-rgb: 24, 6, 18;
+    --text-main: #fdf2f8;
+    --text-main-rgb: 253, 242, 248;
+    --text-bright: #ffffff;
+    --text-bright-rgb: 255, 255, 255;
+    --text-muted: #f0b3d3;
+    --grid-color: rgba(236, 72, 153, 0.06);
+
+    --glass-tint: rgba(30, 6, 20, 0);
+    --glass-tint-hover: rgba(60, 12, 40, 0.08);
+    --glass-tint-strong: rgba(20, 4, 14, 0.8);
+    --glass-highlight: rgba(251, 207, 232, 0.14);
+    --glass-top-edge: rgba(255, 255, 255, 0.2);
+    --glass-shadow-colour: rgba(12, 0, 8, 0.55);
+    --glass-text: #fff1f8;
+    --glass-text-muted: #f0b3d3;
+    --glass-accent: #f472b6;
+    --glass-accent-rgb: 236, 72, 153;
+    --glass-accent-soft: rgba(236, 72, 153, 0.18);
+    --glass-accent-warm: #fbcfe8;
+    --glass-accent-warm-rgb: 251, 207, 232;
+    --glass-accent-warm-soft: rgba(251, 207, 232, 0.14);
+    --glass-accent-alert: #fb7185;
+    --glass-accent-alert-soft: rgba(251, 113, 133, 0.16);
+    --glass-track: rgba(251, 207, 232, 0.16);
+    --glass-focus-ring: 0 0 0 3px rgba(236, 72, 153, 0.48);
+    --glass-blob-1: rgba(236, 72, 153, 0.36);
+    --glass-blob-2: rgba(255, 255, 255, 0.18);
+    --glass-blob-3: rgba(219, 39, 119, 0.24);
+}
+
+/* Neon Orange & Red */
+:root[data-theme="neon-orange"] {
+    color-scheme: dark;
+    --primary: #f97316;
+    --primary-rgb: 249, 115, 22;
+    --secondary: #120603;
+    --accent: #fed7aa;
+    --accent-rgb: 254, 215, 170;
+    --cyan: #fb923c;
+    --cyan-rgb: 251, 146, 60;
+    --warn: #fbbf24;
+    --warn-rgb: 251, 191, 36;
+    --magenta: #ef4444;
+    --bg-dark: #070301;
+    --bg-rgb: 7, 3, 1;
+    --panel-rgb: 24, 10, 4;
+    --text-main: #fff4ec;
+    --text-main-rgb: 255, 244, 236;
+    --text-bright: #ffffff;
+    --text-bright-rgb: 255, 255, 255;
+    --text-muted: #f2c3a0;
+    --grid-color: rgba(249, 115, 22, 0.06);
+
+    --glass-tint: rgba(30, 12, 4, 0);
+    --glass-tint-hover: rgba(60, 24, 8, 0.08);
+    --glass-tint-strong: rgba(20, 8, 3, 0.8);
+    --glass-highlight: rgba(254, 215, 170, 0.14);
+    --glass-top-edge: rgba(255, 237, 213, 0.22);
+    --glass-shadow-colour: rgba(10, 3, 0, 0.55);
+    --glass-text: #fff4ec;
+    --glass-text-muted: #f2c3a0;
+    --glass-accent: #fb923c;
+    --glass-accent-rgb: 249, 115, 22;
+    --glass-accent-soft: rgba(249, 115, 22, 0.18);
+    --glass-accent-warm: #fbbf24;
+    --glass-accent-warm-rgb: 251, 191, 36;
+    --glass-accent-warm-soft: rgba(251, 191, 36, 0.14);
+    --glass-accent-alert: #f87171;
+    --glass-accent-alert-soft: rgba(248, 113, 113, 0.16);
+    --glass-track: rgba(254, 215, 170, 0.16);
+    --glass-focus-ring: 0 0 0 3px rgba(249, 115, 22, 0.48);
+    --glass-blob-1: rgba(249, 115, 22, 0.36);
+    --glass-blob-2: rgba(239, 68, 68, 0.3);
+    --glass-blob-3: rgba(234, 88, 12, 0.24);
+}
+
+/* Cyber Blue */
+:root[data-theme="cyber-blue"] {
+    color-scheme: dark;
+    --primary: #3b82f6;
+    --primary-rgb: 59, 130, 246;
+    --secondary: #030712;
+    --accent: #93c5fd;
+    --accent-rgb: 147, 197, 253;
+    --cyan: #60a5fa;
+    --cyan-rgb: 96, 165, 250;
+    --warn: #38bdf8;
+    --warn-rgb: 56, 189, 248;
+    --magenta: #2563eb;
+    --bg-dark: #03050b;
+    --bg-rgb: 3, 5, 11;
+    --panel-rgb: 6, 14, 30;
+    --text-main: #eef6ff;
+    --text-main-rgb: 238, 246, 255;
+    --text-bright: #ffffff;
+    --text-bright-rgb: 255, 255, 255;
+    --text-muted: #a9c7ea;
+    --grid-color: rgba(59, 130, 246, 0.06);
+
+    --glass-tint: rgba(6, 14, 30, 0);
+    --glass-tint-hover: rgba(12, 28, 60, 0.08);
+    --glass-tint-strong: rgba(4, 10, 22, 0.8);
+    --glass-highlight: rgba(147, 197, 253, 0.14);
+    --glass-top-edge: rgba(219, 234, 254, 0.22);
+    --glass-shadow-colour: rgba(2, 6, 16, 0.55);
+    --glass-text: #eef6ff;
+    --glass-text-muted: #a9c7ea;
+    --glass-accent: #60a5fa;
+    --glass-accent-rgb: 59, 130, 246;
+    --glass-accent-soft: rgba(59, 130, 246, 0.18);
+    --glass-accent-warm: #93c5fd;
+    --glass-accent-warm-rgb: 147, 197, 253;
+    --glass-accent-warm-soft: rgba(147, 197, 253, 0.14);
+    --glass-accent-alert: #f87171;
+    --glass-accent-alert-soft: rgba(248, 113, 113, 0.16);
+    --glass-track: rgba(147, 197, 253, 0.16);
+    --glass-focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.48);
+    --glass-blob-1: rgba(59, 130, 246, 0.36);
+    --glass-blob-2: rgba(96, 165, 250, 0.28);
+    --glass-blob-3: rgba(37, 99, 235, 0.24);
 }
 
 * {

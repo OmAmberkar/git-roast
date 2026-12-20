@@ -26,7 +26,11 @@ const { title } = Astro.props;
 			(function () {
 				try {
 					var t = localStorage.getItem('gr_theme');
-					if (t === 'day' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+					if (t === 'gold' || t === 'neon-pink' || t === 'neon-orange' || t === 'cyber-blue') {
+						document.documentElement.setAttribute('data-theme', t);
+					} else {
+						document.documentElement.setAttribute('data-theme', 'gold');
+					}
 				} catch (e) {}
 			})();
 		</script>
@@ -74,15 +78,20 @@ const { title } = Astro.props;
 				// Fixed start: column i begins i*2 rows above the screen, so the columns start one after another, left to right.
 				const drops = Array.from({ length: columns }, (_, i) => -i * 2);
 
+				// The rain uses the active theme's --primary, so it follows the theme switcher.
 				const draw = () => {
-					ctx.fillStyle = "rgba(15, 23, 42, 0.1)"; // Dark slate fade
+					// Fade with the theme background so the trails match the page (the dark background in every theme).
+					const rootStyle = getComputedStyle(document.documentElement);
+					const bgRgb = rootStyle.getPropertyValue('--bg-rgb').trim() || '5, 4, 3';
+					const dropColor = rootStyle.getPropertyValue('--primary').trim() || '#f59e0b';
+					const sparkColor = rootStyle.getPropertyValue('--text-bright').trim() || '#ffffff';
+					ctx.fillStyle = `rgba(${bgRgb}, 0.1)`;
 					ctx.fillRect(0, 0, canvas.width, canvas.height);
 					ctx.font = `bold ${fontSize}px monospace`;
 
 					for (let i = 0; i < drops.length; i++) {
 						const text = letters.charAt(Math.floor(Math.random() * letters.length));
-						// Match the blue Hacker theme
-						ctx.fillStyle = Math.random() > 0.95 ? "#ffffff" : "#10b981";
+						ctx.fillStyle = Math.random() > 0.95 ? sparkColor : dropColor;
 						ctx.fillText(text, i * fontSize, drops[i] * fontSize);
 						if (drops[i] * fontSize > canvas.height) {
 							// Re-enter from above at a random height, so every column keeps falling.

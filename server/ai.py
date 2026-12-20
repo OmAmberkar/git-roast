@@ -50,7 +50,7 @@ PROVIDERS: dict[str, Provider] = {
             label="Google Gemini",
             protocol="gemini",
             url="https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            default_models="gemini-flash-latest,gemini-1.5-flash",
+            default_models="gemini-2.5-flash,gemini-flash-latest",
             key_prefixes=("AIza",),
             reject_statuses=(400, 401, 403),
         ),
