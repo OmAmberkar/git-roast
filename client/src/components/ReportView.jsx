@@ -7,8 +7,8 @@ import { RiskGauge, SeverityDonut, RiskRadar, riskTone } from './Charts';
 import { getRankForScore } from '../utils/gamification';
 
 const AI_NOTES = {
-  AI_KEY_REJECTED: 'Your API key was rejected by Google. Showing the checks only.',
-  AI_UNAVAILABLE: 'The AI model is busy or out of free quota. Showing the checks only.',
+  AI_KEY_REJECTED: 'Your API key was rejected by its provider. Showing the checks only.',
+  AI_UNAVAILABLE: 'The AI model is busy, out of quota, or unavailable. Showing the checks only.',
   AI_BAD_RESPONSE: 'The AI answer was unreadable. Showing the checks only.',
 };
 
@@ -149,7 +149,7 @@ const ReportView = ({ roastData, roastSummary, setView, repoUrl }) => {
       )}
       {report.source === 'checks' && !report.ai_error && view.kind === 'repo' && (
         <p className="rp-note rp-reveal" style={{ '--d': '0.25s' }}>
-          » CHECKS ONLY. Add your own Gemini key on the start screen for an AI-written verdict.
+          » CHECKS ONLY. Add your own AI API key on the start screen for an AI-written verdict.
         </p>
       )}
 

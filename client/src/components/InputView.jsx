@@ -9,22 +9,35 @@ const MODES = [
     { id: 'site', label: 'LIVE SITE', icon: 'globe' },
 ];
 
+// Keep in step with server/ai.py. "auto" reads the provider from the key's prefix.
+const AI_PROVIDERS = [
+    { id: 'auto', label: 'AUTO-DETECT' },
+    { id: 'gemini', label: 'Google Gemini' },
+    { id: 'openai', label: 'OpenAI (ChatGPT)' },
+    { id: 'anthropic', label: 'Anthropic (Claude)' },
+    { id: 'openrouter', label: 'OpenRouter' },
+    { id: 'groq', label: 'Groq' },
+    { id: 'deepseek', label: 'DeepSeek' },
+    { id: 'mistral', label: 'Mistral' },
+    { id: 'xai', label: 'xAI (Grok)' },
+];
+
 const InputView = ({
     repoUrl,
     setRepoUrl,
     apiKey,
     setApiKey,
+    aiProvider,
+    setAiProvider,
     mode,
     setMode,
-    authorized,
-    setAuthorized,
     handleRoast,
     loading,
     error,
     initAudio
 }) => {
     const isSite = mode === 'site';
-    const blocked = loading || !repoUrl || (isSite && !authorized);
+    const blocked = loading || !repoUrl;
 
     return (
         <div className="input-wrapper">
@@ -79,18 +92,10 @@ const InputView = ({
 
                     {isSite ? (
                         <>
-                            <label className="consent-row">
-                                <input
-                                    type="checkbox"
-                                    checked={authorized}
-                                    onChange={(e) => setAuthorized(e.target.checked)}
-                                    disabled={loading}
-                                />
-                                <span>I own this site, or I have permission to test it.</span>
-                            </label>
-                            <p className="key-hint">
-                                Passive check only: headers, TLS, cookies and a few well-known paths. Nothing is exploited
-                                or guessed. Local and private addresses are blocked.
+                            <p className="key-hint disclaimer">
+                                Disclaimer: only scan a site you own or have permission to test. This is a passive check of
+                                headers, TLS, cookies and a few well-known paths. Nothing is exploited or guessed.
+                                Local and private addresses are blocked.
                             </p>
                         </>
                     ) : (
@@ -103,13 +108,30 @@ const InputView = ({
                                     type="password"
                                     value={apiKey}
                                     onChange={(e) => setApiKey(e.target.value)}
-                                    placeholder="optional: your own Gemini key for an AI roast"
+                                    placeholder="optional: your AI API key for an AI roast"
                                     autoComplete="off"
                                     spellCheck="false"
                                     disabled={loading}
                                 />
+                                {apiKey.trim() && (
+                                    <select
+                                        id="ai-provider"
+                                        name="ai-provider"
+                                        className="provider-select"
+                                        value={aiProvider}
+                                        onChange={(e) => setAiProvider(e.target.value)}
+                                        disabled={loading}
+                                        aria-label="AI provider for this key"
+                                    >
+                                        {AI_PROVIDERS.map((p) => (
+                                            <option key={p.id} value={p.id}>{p.label}</option>
+                                        ))}
+                                    </select>
+                                )}
                             </div>
                             <p className="key-hint">
+                                Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, DeepSeek, Mistral and xAI keys.
+                                The provider is read from the key. If it is not recognised, pick it from the list.
                                 Without a key you still get the full checks report. Your key lives in memory only and is cleared when you reload.
                             </p>
                         </>

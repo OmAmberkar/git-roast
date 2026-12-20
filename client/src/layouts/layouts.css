@@ -62,15 +62,15 @@
    One tuned setting per theme for WCAG AA contrast on translucent surfaces. */
 :root,
 :root[data-theme="dark"] {
-    --glass-tint: rgba(18, 24, 36, 0.62);
-    --glass-tint-hover: rgba(28, 37, 54, 0.74);
+    --glass-tint: rgba(18, 24, 36, 0);
+    --glass-tint-hover: rgba(28, 37, 54, 0.08);
     --glass-tint-strong: rgba(14, 19, 30, 0.80);
     --glass-highlight: rgba(226, 236, 250, 0.12);
     --glass-top-edge: rgba(241, 246, 255, 0.22);
     --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 38%, transparent 70%);
     --glass-shadow-colour: rgba(4, 8, 16, 0.55);
     --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-top-edge);
-    --glass-blur: blur(16px) saturate(170%);
+    --glass-blur: blur(2px);
     --glass-text: #f1f5f9;
     --glass-text-muted: #b6c3d4;
     --glass-accent: #5eead4;
@@ -90,15 +90,15 @@
 }
 
 :root[data-theme="day"] {
-    --glass-tint: rgba(246, 249, 253, 0.64);
-    --glass-tint-hover: rgba(255, 255, 255, 0.78);
+    --glass-tint: rgba(246, 249, 253, 0);
+    --glass-tint-hover: rgba(255, 255, 255, 0.10);
     --glass-tint-strong: rgba(240, 245, 252, 0.76);
     --glass-highlight: rgba(148, 163, 184, 0.36);
     --glass-top-edge: rgba(255, 255, 255, 0.92);
     --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 40%, transparent 70%);
     --glass-shadow-colour: rgba(30, 41, 59, 0.16);
     --glass-shadow: 0 22px 48px -12px var(--glass-shadow-colour), 0 2px 6px rgba(30, 41, 59, 0.06), inset 0 1px 0 var(--glass-top-edge);
-    --glass-blur: blur(16px) saturate(170%);
+    --glass-blur: blur(2px);
     --glass-text: #0f172a;
     --glass-text-muted: #475569;
     --glass-accent: #0f766e;
@@ -152,7 +152,12 @@ body {
     background-size: 40px 40px;
 }
 
-/* Blurred colour blobs behind all glass surfaces */
+/* The cyan letter rain is the background now, so the colour blobs are switched off. */
+.bg-blobs {
+    display: none;
+}
+
+/* Blurred colour blobs behind all glass surfaces (off, see above) */
 .bg-blobs {
     position: fixed;
     inset: 0;
@@ -217,10 +222,9 @@ body {
     left: 0;
     width: 100vw;
     height: 100dvh;
-    z-index: -1;
-    opacity: 0.08;
+    z-index: 0;
+    opacity: 1;
     pointer-events: none;
-    filter: blur(1px);
 }
 
 /* Custom Scrollbar */

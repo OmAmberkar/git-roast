@@ -56,44 +56,44 @@ const { title } = Astro.props;
 				});
 			}
 
-			// Matrix Rain Effect (respects prefers-reduced-motion)
-			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const canvas = document.getElementById('matrix-canvas') as HTMLCanvasElement;
+			/** ================== Matrix Rain Effect ================== */
+			const canvas = document.getElementById('matrix-canvas') as HTMLCanvasElement | null;
 			const ctx = canvas?.getContext('2d');
 
-			if (ctx && canvas && !reducedMotion) {
+			if (canvas && ctx) {
 				const resizeCanvas = () => {
-					canvas.width = window.innerWidth;
-					canvas.height = window.innerHeight;
+					canvas.width = canvas.offsetWidth;
+					canvas.height = canvas.offsetHeight;
 				};
 				resizeCanvas();
+				window.addEventListener('resize', resizeCanvas);
 
-				const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$+-*/=%\"'#&_(),.;:?!\\|{}<>[]^~";
-				const fontSize = 16;
-				const columns = Math.ceil(canvas.width / fontSize);
-				const drops = Array(columns).fill(1);
+				const letters = "0101QUERYTRACKER@#$";
+				const fontSize = 14;
+				const columns = Math.floor(canvas.width / fontSize) + 1;
+				// Fixed start: column i begins i*2 rows above the screen, so the columns start one after another, left to right.
+				const drops = Array.from({ length: columns }, (_, i) => -i * 2);
 
-				function draw() {
-					if (!ctx) return;
-					ctx.fillStyle = "rgba(6, 8, 10, 0.05)";
+				const draw = () => {
+					ctx.fillStyle = "rgba(15, 23, 42, 0.1)"; // Dark slate fade
 					ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-					ctx.fillStyle = "#ff4655";
-					ctx.font = fontSize + "px monospace";
+					ctx.font = `bold ${fontSize}px monospace`;
 
 					for (let i = 0; i < drops.length; i++) {
-						const text = characters.charAt(Math.floor(Math.random() * characters.length));
+						const text = letters.charAt(Math.floor(Math.random() * letters.length));
+						// Match the blue Hacker theme
+						ctx.fillStyle = Math.random() > 0.95 ? "#ffffff" : "#10b981";
 						ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-
-						if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-							drops[i] = 0;
+						if (drops[i] * fontSize > canvas.height) {
+							// Re-enter from above at a random height, so every column keeps falling.
+							drops[i] = -Math.floor(Math.random() * 60);
 						}
 						drops[i]++;
 					}
-				}
+				};
 
-				setInterval(draw, 40);
-				window.addEventListener('resize', resizeCanvas);
+				// Always animated: the drops fall on every page load.
+				setInterval(draw, 35);
 			}
 		</script>
 	</body>

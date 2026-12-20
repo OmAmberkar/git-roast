@@ -94,12 +94,12 @@
 }
 
 .input-row input:hover {
-    background: var(--glass-tint-hover);
+    background: transparent;
 }
 
 .input-row input:focus,
 .input-row input:focus-visible {
-    background: var(--glass-tint-hover);
+    background: transparent;
     border-color: var(--glass-accent);
     box-shadow: var(--glass-focus-ring);
 }
@@ -129,8 +129,8 @@
     width: 100%;
     min-height: 48px;
     margin-top: clamp(0.6rem, 2vw, 1rem);
-    background: var(--glass-tint);
-    border: 1px solid var(--glass-highlight);
+    background: rgba(37, 99, 235, 0.28);
+    border: 1px solid rgba(96, 165, 250, 0.5);
     border-radius: var(--glass-radius-sm);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -158,9 +158,9 @@
 }
 
 .execute-btn:disabled {
-    opacity: 0.58;
-    border-color: var(--glass-highlight);
-    color: var(--glass-text-muted);
+    opacity: 0.75;
+    border-color: rgba(96, 165, 250, 0.35);
+    color: #93c5fd;
     cursor: not-allowed;
 }
 
@@ -204,7 +204,9 @@
     margin: 0 0 0.9rem;
     border: 1px solid var(--glass-highlight);
     border-radius: var(--glass-radius-md);
-    background: var(--glass-track);
+    background: transparent;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
 }
 
 .mode-tab {
@@ -232,6 +234,26 @@
     background: var(--glass-tint-hover);
     border-color: var(--glass-accent);
     color: var(--glass-accent);
+}
+
+/* Provider picker shown under the API key field */
+.provider-select {
+    width: 100%;
+    min-height: 46px;
+    background: var(--glass-tint);
+    border: 1px solid var(--glass-highlight);
+    border-radius: var(--glass-radius-sm);
+    color: var(--glass-text);
+    padding: 0.6rem 1rem;
+    font-family: 'Courier New', monospace;
+    font-size: max(16px, clamp(0.9rem, 2vw, 1rem));
+    cursor: pointer;
+    outline: none;
+}
+
+.provider-select:focus-visible {
+    border-color: var(--glass-accent);
+    box-shadow: var(--glass-focus-ring);
 }
 
 /* Consent for scanning a deployed site */

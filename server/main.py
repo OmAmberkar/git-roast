@@ -1,12 +1,10 @@
 import os
 import re
-import json
 import time
 import logging
 import threading
 from collections import OrderedDict, deque
 from pathlib import Path
-import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles  # for deployment
@@ -18,6 +16,7 @@ import mimetypes
 from snapshot import fetch_snapshot, SnapshotError
 from checks import build_report
 from webscan import scan_site, parse_target, SiteError
+from ai import AIError, PROVIDERS, call_ai, detect_provider
 
 # Fix Windows mimetype registry issues for React/Vite assets
 mimetypes.add_type("application/javascript", ".js")
@@ -49,7 +48,7 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Gemini-Key", "X-Request-Id"],
+    allow_headers=["Content-Type", "X-AI-Key", "X-AI-Provider", "X-Gemini-Key", "X-Request-Id"],
 )
 
 @app.middleware("http")
@@ -94,17 +93,18 @@ def get_progress(request_id: str):
     return {"percent": entry["percent"], "stage": entry["stage"]}
 
 # Optional server-side key. If unset, the app runs checks only, and users can
-# bring their own key in the UI (sent per request in the X-Gemini-Key header).
-SERVER_GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip() or None
+# bring their own key in the UI (sent per request in the X-AI-Key header).
+# AI_PROVIDER picks the provider; otherwise it is detected from the key prefix.
+# GEMINI_API_KEY is still read so existing deployments keep working.
+SERVER_AI_KEY = (os.getenv("AI_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip() or None
+SERVER_AI_PROVIDER = (os.getenv("AI_PROVIDER") or "").strip().lower() or None
+if SERVER_AI_PROVIDER is None and SERVER_AI_KEY:
+    SERVER_AI_PROVIDER = detect_provider(SERVER_AI_KEY) or "gemini"
+if SERVER_AI_PROVIDER is not None and SERVER_AI_PROVIDER not in PROVIDERS:
+    raise RuntimeError(f"AI_PROVIDER must be one of: {', '.join(PROVIDERS)}")
 
-# Free-tier Flash models tried in order. Override with GEMINI_MODELS="a,b".
-GEMINI_MODELS = [
-    m.strip()
-    for m in os.getenv("GEMINI_MODELS", "gemini-flash-latest,gemini-1.5-flash").split(",")
-    if m.strip()
-]
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-KEY_PATTERN = re.compile(r"[A-Za-z0-9_\-]{20,128}")
+# Keys range from about 20 characters (Gemini, Groq) to well over 128 (OpenAI project keys).
+KEY_PATTERN = re.compile(r"[A-Za-z0-9_\-]{20,256}")
 
 # Roast cache and rate limit settings
 ROAST_CACHE_TTL = int(os.getenv("ROAST_CACHE_TTL", "3600"))  # seconds
@@ -157,14 +157,22 @@ def client_ip(request: Request) -> str:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
-def user_gemini_key(request: Request) -> str | None:
-    raw = request.headers.get("x-gemini-key")
-    if raw is None or raw.strip() == "":
-        return None
+def user_ai_key(request: Request) -> tuple[str, str] | None:
+    """Returns (provider_id, key) from the request headers, or None when no key was sent."""
+    raw = request.headers.get("x-ai-key") or request.headers.get("x-gemini-key") or ""
     key = raw.strip()
+    if not key:
+        return None
     if not KEY_PATTERN.fullmatch(key):
         raise HTTPException(status_code=400, detail="INVALID_API_KEY_FORMAT")
-    return key
+    chosen = (request.headers.get("x-ai-provider") or "auto").strip().lower()
+    if chosen == "auto":
+        provider = detect_provider(key)
+    else:
+        provider = chosen if chosen in PROVIDERS else None
+    if provider is None:
+        raise HTTPException(status_code=400, detail="UNKNOWN_AI_PROVIDER")
+    return provider, key
 
 class RoastRequest(BaseModel):
     repo_url: str
@@ -225,46 +233,6 @@ def roast_prompt(owner: str, repo: str, snapshot: dict, report: dict) -> str:
     {context}
     """
 
-def call_gemini(api_key: str, prompt: str) -> dict:
-    """Calls the Gemini REST API with the given key. Returns parsed JSON or raises."""
-    last_err = None
-    for model_name in GEMINI_MODELS:
-        try:
-            log.info("Attempting AI roast with model: %s", model_name)
-            res = requests.post(
-                GEMINI_URL.format(model=model_name),
-                headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
-                },
-                timeout=60,
-            )
-        except requests.RequestException as e:
-            last_err = f"network error on {model_name}"
-            log.warning("Gemini request failed on %s: %s", model_name, e)
-            continue
-
-        if res.status_code in (400, 401, 403):
-            # The key itself is bad. Trying other models will not help.
-            log.warning("Gemini rejected the key (HTTP %s)", res.status_code)
-            raise HTTPException(status_code=401, detail="AI_KEY_REJECTED")
-        if res.status_code != 200:
-            last_err = f"HTTP {res.status_code} on {model_name}"
-            log.warning("Model %s failed: HTTP %s", model_name, res.status_code)
-            continue
-
-        try:
-            text = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-            json_match = re.search(r"\{.*\}", text, re.DOTALL)
-            return json.loads(json_match.group() if json_match else text)
-        except (KeyError, IndexError, TypeError, ValueError):
-            last_err = f"unreadable response from {model_name}"
-            log.warning("Could not parse response from %s", model_name)
-
-    log.error("All Gemini models failed: %s", last_err)
-    raise HTTPException(status_code=500, detail="AI_UNAVAILABLE")
-
 def normalize_ai(data) -> dict:
     """Checks the model's JSON and clamps it to the shape the frontend expects."""
     if not isinstance(data, dict) or not data.get("roast"):
@@ -291,20 +259,20 @@ def normalize_ai(data) -> dict:
 @app.post("/api/roast")
 def roast_repo(request: RoastRequest, http_request: Request):
     # Plain def: FastAPI runs it in a worker thread, so GET /api/progress can answer
-    # while GitHub and Gemini calls are in flight.
+    # while GitHub and AI calls are in flight.
     raw_id = http_request.headers.get("X-Request-Id", "")
     request_id = raw_id if REQUEST_ID_PATTERN.match(raw_id) else None
 
     log.info("Received request for %s", request.repo_url)
     set_progress(request_id, 2, "Parsing repo URL")
     owner, repo = parse_github_url(request.repo_url)
-    user_key = user_gemini_key(http_request)
-    api_key = user_key or SERVER_GEMINI_KEY
+    user_ai = user_ai_key(http_request)
+    ai_target = user_ai or ((SERVER_AI_PROVIDER, SERVER_AI_KEY) if SERVER_AI_KEY else None)
 
     if not check_rate_limit(client_ip(http_request)):
         raise HTTPException(status_code=429, detail="RATE_LIMITED")
 
-    cache_key = f"{owner}/{repo}|{'ai' if api_key else 'checks'}".lower()
+    cache_key = f"{owner}/{repo}|{'ai' if ai_target else 'checks'}".lower()
     cached = cache_get(cache_key)
     if cached is not None:
         log.info("Cache hit for %s", cache_key)
@@ -331,10 +299,11 @@ def roast_repo(request: RoastRequest, http_request: Request):
         log.exception("Checks failed for %s/%s", owner, repo)
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR")
 
-    if api_key:
+    if ai_target:
+        provider_id, api_key = ai_target
         set_progress(request_id, 70, "Writing the roast")
         try:
-            ai = normalize_ai(call_gemini(api_key, roast_prompt(owner, repo, snapshot, report)))
+            ai = normalize_ai(call_ai(provider_id, api_key, roast_prompt(owner, repo, snapshot, report)))
             report.update({
                 "roast": ai["roast"],
                 "score": ai["score"],
@@ -342,10 +311,10 @@ def roast_repo(request: RoastRequest, http_request: Request):
                 "standards": ai["standards"] or report["standards"],
                 "source": "ai+checks",
             })
-        except HTTPException as e:
+        except AIError as e:
             # Keep the checks result and tell the UI why there is no AI roast.
-            report["ai_error"] = e.detail
-            log.info("AI roast skipped: %s", e.detail)
+            report["ai_error"] = e.code
+            log.info("AI roast skipped: %s", e.code)
         except (ValueError, TypeError):
             report["ai_error"] = "AI_BAD_RESPONSE"
             log.warning("AI response had the wrong shape")

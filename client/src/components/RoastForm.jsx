@@ -19,6 +19,8 @@ const RoastForm = () => {
   const [repoUrl, setRepoUrl] = useState('');
   // Kept in memory only: never stored, never logged, cleared on reload.
   const [apiKey, setApiKey] = useState('');
+  // 'auto' detects the provider from the key; otherwise the user picked one.
+  const [aiProvider, setAiProvider] = useState('auto');
   const [loading, setLoading] = useState(false);
   // Live progress reported by the server while a roast is running
   const [scan, setScan] = useState({ percent: 0, stage: 'Starting' });
@@ -28,8 +30,6 @@ const RoastForm = () => {
   const [view, setView] = useState('input');
   // 'repo' roasts a GitHub repository; 'site' runs a passive check of a deployed site.
   const [mode, setMode] = useState('repo');
-  // The user must confirm they own the site, or have permission to test it.
-  const [authorized, setAuthorized] = useState(false);
 
   // Gamification & audio preference state (persisted in a single localStorage key; never includes apiKey)
   const [progress, setProgress] = useState(createDefaultProgress);
@@ -222,7 +222,6 @@ const RoastForm = () => {
   const handleRoast = async (e) => {
     e.preventDefault();
     if (!repoUrl) return;
-    if (mode === 'site' && !authorized) return;
 
     playSound('/audio/button click 1.mp3');
     setLoading(true);
@@ -258,7 +257,10 @@ const RoastForm = () => {
       }
 
       const headers = { 'Content-Type': 'application/json', 'X-Request-Id': requestId };
-      if (apiKey.trim()) headers['X-Gemini-Key'] = apiKey.trim();
+      if (apiKey.trim()) {
+        headers['X-AI-Key'] = apiKey.trim();
+        if (aiProvider !== 'auto') headers['X-AI-Provider'] = aiProvider;
+      }
 
       const response = await fetch(`${apiUrl}/api/${mode === 'site' ? 'scan-site' : 'roast'}`, {
         method: 'POST',
@@ -275,6 +277,7 @@ const RoastForm = () => {
         const detailMessages = {
           INVALID_GITHUB_URL: "That's not a GitHub repo URL.",
           INVALID_API_KEY_FORMAT: "That API key doesn't look valid.",
+          UNKNOWN_AI_PROVIDER: "Couldn't tell which AI this key belongs to. Pick its provider under the key.",
           RATE_LIMITED: 'Too many roasts in one minute. Give it a moment.',
           GEMINI_NOT_CONFIGURED: 'No AI key is set. Add your own key below for an AI roast.',
           INVALID_SITE_URL: "That doesn't look like a website address.",
@@ -379,13 +382,13 @@ const RoastForm = () => {
                   setRepoUrl={setRepoUrl}
                   apiKey={apiKey}
                   setApiKey={setApiKey}
+                  aiProvider={aiProvider}
+                  setAiProvider={setAiProvider}
                   mode={mode}
                   setMode={(next) => {
                     setMode(next);
                     setError(null);
                   }}
-                  authorized={authorized}
-                  setAuthorized={setAuthorized}
                   handleRoast={handleRoast}
                   loading={loading}
                   error={error}
