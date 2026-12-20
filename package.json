@@ -1,6 +1,7 @@
 {
     "name": "git-roast",
     "private": true,
+    "license": "MIT",
     "devDependencies": {
         "concurrently": "^10.1.0"
     },

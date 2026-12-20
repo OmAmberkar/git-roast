@@ -109,7 +109,7 @@ render ReportView            ◄───────────────  o
 - **Progress** is real: the server records each stage and the page polls for it, so the percentage in the loader
   reflects actual work.
 
-More detail: [docs/API.md](docs/API.md) and [docs/CHECKS.md](docs/CHECKS.md).
+More detail: [docs/contributors/API.md](docs/contributors/API.md) and [docs/contributors/CHECKS.md](docs/contributors/CHECKS.md).
 
 ## Responsible use
 
@@ -157,7 +157,7 @@ server/                  FastAPI backend
   attacks.py             Findings → attacks, areas, severity counts
   test_checks.py, test_webscan.py
 scripts/                 setup.mjs and run-api.mjs (used by npm install and npm run dev)
-docs/                    API and checks reference
+docs/contributors/       API, checks and test-suite reference for contributors
 valorant/                Font used by the UI
 ```
 
@@ -173,4 +173,6 @@ valorant/                Font used by the UI
 
 ## License
 
-No license file is included yet. Add one before accepting outside contributions.
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Om Amberkar.
+
+Contributors: see [CONTRIBUTING.md](CONTRIBUTING.md) for branching rules and how to submit changes.
