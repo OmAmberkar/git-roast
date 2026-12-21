@@ -6,6 +6,7 @@ import InputView from './InputView';
 import ReportView from './ReportView';
 import LoadingOverlay from './LoadingOverlay';
 import HudBar, { StatusLine } from './HudBar';
+import { loadReports, saveReport } from '../utils/reportStore';
 import {
   createDefaultProgress,
   loadProgress,
@@ -33,6 +34,7 @@ const RoastForm = () => {
 
   // Gamification & audio preference state (persisted in a single localStorage key; never includes apiKey)
   const [progress, setProgress] = useState(createDefaultProgress);
+  const [reports, setReports] = useState([]);
   const [muted, setMuted] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -55,6 +57,7 @@ const RoastForm = () => {
   useEffect(() => {
     const loaded = loadProgress();
     setProgress(loaded);
+    setReports(loadReports());
     const initialMuted = resolveInitialMuted(loaded);
     setMuted(initialMuted);
     mutedRef.current = initialMuted;
@@ -160,28 +163,24 @@ const RoastForm = () => {
 
   const handleToggleMute = () => {
     ensureAudioRefs();
-    setMuted((prevMuted) => {
-      const nextMuted = !prevMuted;
-      mutedRef.current = nextMuted;
+    // Compute the next value outside the state updater so side effects run once.
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
 
-      if (nextMuted) {
-        if (bgAudioRef.current) bgAudioRef.current.pause();
-        if (thinkingAudioRef.current) thinkingAudioRef.current.pause();
-      } else {
-        if (loadingRef.current) {
-          thinkingAudioRef.current?.play().catch(() => {});
-        } else {
-          bgAudioRef.current?.play().catch(() => {});
-        }
-      }
+    if (nextMuted) {
+      if (bgAudioRef.current) bgAudioRef.current.pause();
+      if (thinkingAudioRef.current) thinkingAudioRef.current.pause();
+    } else if (loadingRef.current) {
+      thinkingAudioRef.current?.play().catch(() => {});
+    } else {
+      bgAudioRef.current?.play().catch(() => {});
+    }
 
-      setProgress((prevProgress) => {
-        const updated = { ...prevProgress, muted: nextMuted };
-        saveProgress(updated);
-        return updated;
-      });
-
-      return nextMuted;
+    setProgress((prevProgress) => {
+      const updated = { ...prevProgress, muted: nextMuted };
+      saveProgress(updated);
+      return updated;
     });
   };
 
@@ -275,7 +274,7 @@ const RoastForm = () => {
         const detail = errorData.detail || 'UNKNOWN_DESTRUCTION_ERROR';
 
         const detailMessages = {
-          INVALID_GITHUB_URL: "That's not a GitHub repo URL.",
+          INVALID_GITHUB_URL: "That's not a GitHub repo URL. For any other website, pick LIVE SITE.",
           INVALID_API_KEY_FORMAT: "That API key doesn't look valid.",
           UNKNOWN_AI_PROVIDER: "Couldn't tell which AI this key belongs to. Pick its provider under the key.",
           RATE_LIMITED: 'Too many roasts in one minute. Give it a moment.',
@@ -315,6 +314,7 @@ const RoastForm = () => {
       pushAchievementToasts(summary.newlyUnlocked);
 
       setRoastData(data);
+      setReports(saveReport(repoUrl, data));
       setView('result');
       switchToNormalMode();
       playSound('/audio/aggressive-tech-cyber-logo-452884.mp3', 0.6);
@@ -348,6 +348,15 @@ const RoastForm = () => {
           setMode(/github\.com\//i.test(url) ? 'repo' : 'site');
           setRepoUrl(url);
           setView('input');
+        }}
+        reports={reports}
+        onOpenReport={(entry) => {
+          setMode(entry.slug.startsWith('site:') ? 'site' : 'repo');
+          setRepoUrl(entry.url);
+          setError(null);
+          setRoastSummary(null);
+          setRoastData(entry.data);
+          setView('result');
         }}
         toasts={toasts}
         onDismissToast={dismissToast}

@@ -206,8 +206,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .terminal-box,
-    .blink-cursor {
+    :root:not([data-motion="on"]) .terminal-box,
+    :root:not([data-motion="on"]) .blink-cursor {
         animation: none !important;
     }
 }
@@ -315,4 +315,58 @@
     font-family: 'Courier New', monospace;
     letter-spacing: 1px;
     font-weight: 700;
+}
+
+/* ---------- Smooth entrance for the scan form ----------
+   Each part rises into place in turn. Disabled for users who ask for reduced motion. */
+@keyframes formRise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.terminal-box {
+    animation: formRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.terminal-box .terminal-header {
+    animation: formRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+
+.terminal-box .mode-switch {
+    animation: formRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.terminal-box .input-row:nth-of-type(1),
+.terminal-box .terminal-form > .input-row:nth-child(1) {
+    animation: formRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.terminal-box .terminal-form > .input-row:nth-child(2) {
+    animation: formRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.terminal-box .execute-btn {
+    animation: formRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+
+.terminal-box .execute-btn:active:not(:disabled) {
+    transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion="on"]) .terminal-box,
+    :root:not([data-motion="on"]) .terminal-box .terminal-header,
+    :root:not([data-motion="on"]) .terminal-box .mode-switch,
+    :root:not([data-motion="on"]) .terminal-box .input-row,
+    :root:not([data-motion="on"]) .terminal-box .execute-btn {
+        animation: none !important;
+    }
 }

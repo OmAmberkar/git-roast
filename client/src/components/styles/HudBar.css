@@ -565,8 +565,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-progress-fill,
-  .achievement-toast {
+  :root:not([data-motion="on"]) .status-progress-fill,
+  :root:not([data-motion="on"]) .achievement-toast {
     animation: none !important;
     transition: none !important;
   }

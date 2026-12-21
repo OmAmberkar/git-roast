@@ -61,9 +61,8 @@ import './_index.css';
 		min-height: 100dvh;
 		width: 100%;
 		max-width: 1040px;
-		margin: 0 auto;
-		padding: max(4rem, calc(env(safe-area-inset-top) + 3.5rem)) max(1rem, env(safe-area-inset-right))
-			max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+		padding-top: max(4rem, calc(env(safe-area-inset-top) + 3.5rem));
+		padding-bottom: max(1rem, env(safe-area-inset-bottom));
 		position: relative;
 		z-index: 10;
 	}
@@ -119,5 +118,50 @@ import './_index.css';
 		margin: 0;
 		word-break: break-word;
 		color: var(--glass-text-muted);
+	}
+	/* App shell: sidebar on desktop, icon rail on tablet, top bar on phone (see layouts/responsive.css) */
+	@media (min-width: 1200px) and (not ((hover: hover) and (pointer: fine))) {
+		main {
+			margin-left: 260px;
+			margin-right: 280px;
+			width: calc(100% - 540px);
+			padding-top: 5.5rem;
+			max-width: none;
+			padding-left: clamp(1rem, 3vw, 2.5rem);
+			padding-right: clamp(1rem, 3vw, 2.5rem);
+		}
+	}
+
+	@media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+		main {
+			margin: 0 auto;
+			width: 100%;
+			max-width: none;
+			padding-top: 5.5rem;
+			padding-left: clamp(1rem, 3vw, 2.5rem);
+			padding-right: clamp(1rem, 3vw, 2.5rem);
+		}
+	}
+
+	@media (min-width: 640px) and (max-width: 1199px) {
+		main {
+			margin-left: var(--rail-width);
+			width: calc(100% - var(--rail-width));
+			max-width: none;
+			padding-left: 1rem;
+			padding-right: 1rem;
+		}
+	}
+
+	@media (max-width: 639px) {
+		main {
+			width: 100%;
+			max-width: 100%;
+			margin: 0;
+			padding-top: calc(var(--topbar-height) + 1.25rem + env(safe-area-inset-top));
+			padding-left: max(0.75rem, env(safe-area-inset-left));
+			padding-right: max(0.75rem, env(safe-area-inset-right));
+			justify-content: flex-start;
+		}
 	}
 </style>

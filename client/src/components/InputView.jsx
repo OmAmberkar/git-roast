@@ -99,7 +99,7 @@ const InputView = ({
                             <input
                                 id="repo-url"
                                 name="repo-url"
-                                type={isSite ? 'text' : 'url'}
+                                type="text"
                                 inputMode="url"
                                 autoCapitalize="off"
                                 autoCorrect="off"

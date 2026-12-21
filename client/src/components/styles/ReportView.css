@@ -370,8 +370,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .rp-reveal { animation: none; }
-    .type-cursor { animation: none; }
+    :root:not([data-motion="on"]) .rp-reveal { animation: none; }
+    :root:not([data-motion="on"]) .type-cursor { animation: none; }
 }
 
 .rp-scope .rp-warning {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, getLevelInfo } from '../utils/gamification';
 import './styles/HudBar.css';
 
@@ -23,6 +23,23 @@ const PaletteIcon = () => (
     <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
     <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
     <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+  </svg>
+);
+
+const HistoryIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <line x1="8" y1="6" x2="21" y2="6" />
+    <line x1="8" y1="12" x2="21" y2="12" />
+    <line x1="8" y1="18" x2="21" y2="18" />
+    <circle cx="4" cy="6" r="1.2" />
+    <circle cx="4" cy="12" r="1.2" />
+    <circle cx="4" cy="18" r="1.2" />
+  </svg>
+);
+
+const MotionIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polygon points="6 4 20 12 6 20 6 4" />
   </svg>
 );
 
@@ -84,10 +101,46 @@ const HudBar = ({
   canInstall,
   onInstallApp,
   onSelectRepo,
+  reports = [],
+  onOpenReport,
   toasts,
   onDismissToast,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState('history'); // 'history' | 'profile'
+  const [canHover, setCanHover] = useState(false);
+  const closeTimer = useRef(null);
+
+  // Mouse-driven screens: the drawer opens on hover and closes when the pointer leaves.
+  // Touch screens keep tap-to-open.
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => setCanHover(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      clearTimeout(closeTimer.current);
+    };
+  }, []);
+
+  const hoverOpen = () => {
+    if (!canHover) return;
+    clearTimeout(closeTimer.current);
+    setDrawerOpen(true);
+  };
+
+  const hoverClose = () => {
+    if (!canHover) return;
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setDrawerOpen(false), 200);
+  };
+
+  const hoverProps = {
+    onPointerEnter: hoverOpen,
+    onPointerLeave: hoverClose,
+  };
   const [tab, setTab] = useState('badges'); // 'badges' | 'leaderboard'
   const [theme, setTheme] = useState('gold');
 
@@ -97,6 +150,28 @@ const HudBar = ({
       setTheme(saved);
     }
   }, []);
+
+  const [motionOn, setMotionOn] = useState(false);
+
+  useEffect(() => {
+    setMotionOn(document.documentElement.getAttribute('data-motion') === 'on');
+  }, []);
+
+  // Keeps the app's animations running even when the system asks for reduced motion.
+  const toggleMotion = () => {
+    const next = !motionOn;
+    setMotionOn(next);
+    if (next) {
+      document.documentElement.setAttribute('data-motion', 'on');
+    } else {
+      document.documentElement.removeAttribute('data-motion');
+    }
+    try {
+      localStorage.setItem('gr_motion', next ? 'on' : 'auto');
+    } catch {
+      // storage may be blocked; the choice still applies for this visit
+    }
+  };
 
   const cycleTheme = () => {
     const idx = THEME_ORDER.findIndex((t) => t.id === theme);
@@ -121,6 +196,19 @@ const HudBar = ({
   return (
     <>
       <div className="corner-controls" role="toolbar" aria-label="App controls">
+        <div className="sidebar-brand" aria-hidden="true">GIT_ROAST</div>
+        <button
+          type="button"
+          className={`corner-icon-btn drawer-toggle ${drawerOpen ? 'active' : ''}`}
+          onClick={() => setDrawerOpen((o) => !o)}
+          {...hoverProps}
+          aria-expanded={drawerOpen}
+          aria-label="Recent scans and profile"
+          title="Recent scans and profile"
+        >
+          <HistoryIcon />
+          <span className="corner-label">History</span>
+        </button>
         <button
           type="button"
           className={`corner-icon-btn ${profileOpen ? 'active' : ''}`}
@@ -130,6 +218,7 @@ const HudBar = ({
           title="Profile"
         >
           <ProfileIcon />
+          <span className="corner-label">Profile</span>
         </button>
 
         <button
@@ -140,6 +229,19 @@ const HudBar = ({
           title={`Theme: ${currentThemeObj.label}`}
         >
           <PaletteIcon />
+          <span className="corner-label">Theme</span>
+        </button>
+
+        <button
+          type="button"
+          className={`corner-icon-btn motion-toggle ${motionOn ? 'active' : ''}`}
+          onClick={toggleMotion}
+          aria-pressed={motionOn}
+          aria-label={motionOn ? 'Animations forced on. Click to follow system setting' : 'Follow system motion setting. Click to force animations on'}
+          title={motionOn ? 'Animations: on' : 'Animations: system setting'}
+        >
+          <MotionIcon />
+          <span className="corner-label">{motionOn ? 'Motion on' : 'Motion auto'}</span>
         </button>
 
         <button
@@ -151,8 +253,87 @@ const HudBar = ({
           title={muted ? 'Unmute sound' : 'Mute sound'}
         >
           {muted ? <VolumeOffIcon /> : <VolumeOnIcon />}
+          <span className="corner-label">{muted ? 'Sound off' : 'Sound on'}</span>
         </button>
       </div>
+
+      <div className={`shell-drawer-head ${drawerOpen ? 'is-open' : ''}`} {...hoverProps}>
+        <div className="shell-drawer-tabs" role="tablist" aria-label="Drawer sections">
+          <button type="button" role="tab" aria-selected={drawerTab === 'history'} className={`shell-drawer-tab ${drawerTab === 'history' ? 'active' : ''}`} onClick={() => setDrawerTab('history')}>Recent</button>
+          <button type="button" role="tab" aria-selected={drawerTab === 'profile'} className={`shell-drawer-tab ${drawerTab === 'profile' ? 'active' : ''}`} onClick={() => setDrawerTab('profile')}>Profile</button>
+        </div>
+        <button type="button" className="shell-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="Close panel">×</button>
+      </div>
+
+      <div className="shell-edge shell-edge-left" aria-hidden="true" />
+      <aside
+        className={`shell-aside shell-history ${drawerOpen && drawerTab === 'history' ? 'is-open' : ''}`}
+        aria-label="Recent scans"
+        {...hoverProps}
+      >
+        <h2 className="shell-aside-title">Recent scans</h2>
+        {reports.length === 0 ? (
+          <p className="shell-aside-empty">Nothing scanned yet.</p>
+        ) : (
+          <ul className="shell-history-list">
+            {reports.slice(0, 20).map((entry) => {
+              const isSite = entry.slug.startsWith('site:');
+              const name = isSite ? entry.slug.slice(5) : entry.slug;
+              return (
+                <li key={entry.slug}>
+                  <button
+                    type="button"
+                    className="shell-history-item"
+                    title={`Open saved report for ${name}`}
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      if (onOpenReport) onOpenReport(entry);
+                    }}
+                  >
+                    <span className="shell-history-kind">{isSite ? 'SITE' : 'REPO'}</span>
+                    <span className="shell-history-name">{name}</span>
+                    <span className="shell-history-score">
+                      {typeof entry.score === 'number' ? `SCORE ${entry.score}` : 'SAVED'}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </aside>
+
+      <div className="shell-edge shell-edge-right" aria-hidden="true" />
+      <aside
+        className={`shell-aside shell-profile ${drawerOpen && drawerTab === 'profile' ? 'is-open' : ''}`}
+        aria-label="Profile summary"
+        {...hoverProps}
+      >
+        <h2 className="shell-aside-title">Profile</h2>
+        <p className="shell-level">Level {levelInfo.level}</p>
+        <div className="status-progress-line">
+          <div className="status-progress-fill" style={{ width: `${levelInfo.progressPct}%` }} />
+        </div>
+        <p className="shell-aside-empty">{levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP to Level {levelInfo.level + 1}</p>
+        <div className="shell-stats">
+          <div className="profile-stat-item">
+            <span className="profile-stat-label">Streak</span>
+            <span className="profile-stat-val">{streakCount} {streakCount === 1 ? 'day' : 'days'}</span>
+          </div>
+          <div className="profile-stat-item">
+            <span className="profile-stat-label">Repositories</span>
+            <span className="profile-stat-val">{progress?.reposRoasted?.length || 0}</span>
+          </div>
+          <div className="profile-stat-item">
+            <span className="profile-stat-label">Total scans</span>
+            <span className="profile-stat-val">{totalRoasts}</span>
+          </div>
+          <div className="profile-stat-item">
+            <span className="profile-stat-label">Badges</span>
+            <span className="profile-stat-val">{unlockedIds.size}/{ACHIEVEMENTS.length}</span>
+          </div>
+        </div>
+      </aside>
 
       {profileOpen && (
         <div
